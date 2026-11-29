@@ -90,16 +90,13 @@ internal static class Dialogs
     /// 색깔 바퀴 가운데서 고양이가 고른 색으로 달리고, 아래 막대로 진하기·밝기를 맞춘다. 색 코드 칸을 누르면 직접 칠 수 있다.
     /// </summary>
     /// <param name="slotIndex">0부터 센 칸 번호.</param>
-    /// <param name="buy">
-    /// 새 칸을 사는 중이면 그 칸 값과 지금 생선 수. 확인 버튼이 "생선 N개로 사기"가 되고, 모자라면 눌리지 않는다.
-    /// null이면 10칸을 다 열어서 산 칸의 색을 바꾸는 중이다.
-    /// </param>
-    public static Task<string?> PickColorAsync(Window owner, string initialHex, int slotIndex, (int Price, long Fish)? buy) =>
-        NewColorPicker(initialHex, slotIndex, buy).ShowDialog<string?>(owner);
+    /// <param name="recolor">10칸을 다 열어서 산 칸의 색을 바꾸는 중인지. 아니면 새 칸을 사는 중이다.</param>
+    /// <param name="price">확인 버튼을 누르면 쓰는 생선 수. 버튼이 "생선 N개로 사기/바꾸기"가 되고, fish가 모자라면 눌리지 않는다.</param>
+    public static Task<string?> PickColorAsync(Window owner, string initialHex, int slotIndex, bool recolor, int price, long fish) =>
+        NewColorPicker(initialHex, slotIndex, recolor, price, fish).ShowDialog<string?>(owner);
 
-    private static Window NewColorPicker(string initialHex, int slotIndex, (int Price, long Fish)? buy)
+    private static Window NewColorPicker(string initialHex, int slotIndex, bool recolor, int price, long fish)
     {
-        bool recolor = buy is null;
         int n = slotIndex + 1;
         var dialog = NewDialog(recolor ? Loc.T($"나만의 색 {n}번 칸 색 바꾸기", $"Recolor My color {n}") : Loc.T($"나만의 색 {n}번 칸", $"My color {n}"), 380);
         var color = new PickedColor(ColorUtil.Parse(initialHex, Colors.Black));
@@ -120,18 +117,17 @@ internal static class Dialogs
                 saturation,
                 SliderLabel(Loc.T("밝기", "Brightness"), null),
                 brightness,
-                ColorNote(recolor),
+                ColorNote(recolor, price),
             },
         };
 
-        var ok = DialogButton(Loc.T("바꾸기", "Change"), primary: true);
-        if (buy is { } b)
-        {
-            ok.IsEnabled = b.Fish >= b.Price;
-            ok.Text = ok.IsEnabled
-                ? Loc.T($"생선 {GameArt.FormatCount(b.Price)}개로 사기", $"Buy for {GameArt.FormatCount(b.Price)} fish")
-                : Loc.T($"생선 {GameArt.FormatCount(b.Price - b.Fish)}개 부족", $"{GameArt.FormatCount(b.Price - b.Fish)} fish short");
-        }
+        var ok = DialogButton("", primary: true);
+        ok.IsEnabled = fish >= price;
+        string cost = GameArt.FormatCount(price);
+        ok.Text = !ok.IsEnabled
+            ? Loc.T($"생선 {GameArt.FormatCount(price - fish)}개 부족", $"{GameArt.FormatCount(price - fish)} fish short")
+            : recolor ? Loc.T($"생선 {cost}개로 바꾸기", $"Change for {cost} fish")
+            : Loc.T($"생선 {cost}개로 사기", $"Buy for {cost} fish");
         var cancel = DialogButton(Loc.T("취소", "Cancel"), primary: false);
         ok.Click += (_, _) => dialog.Close(ColorUtil.ToHex(color.Color));
         cancel.Click += (_, _) => dialog.Close(null);
@@ -139,9 +135,8 @@ internal static class Dialogs
         dialog.KeyDown += (_, e) =>
         {
             if (hex.Editing) return; // 코드를 치는 동안의 Enter·Esc는 코드 칸 몫이다
+            // 사기·바꾸기 모두 생선이 나가니 Enter로는 닫지 않고, 버튼을 눌러야만 한다.
             if (e.Key == Key.Escape) dialog.Close(null);
-            // 사는 창에서는 Enter로 생선이 나가지 않게, 버튼을 눌러야만 산다.
-            else if (e.Key == Key.Enter && recolor) dialog.Close(ColorUtil.ToHex(color.Color));
         };
         return dialog;
     }
@@ -171,10 +166,10 @@ internal static class Dialogs
     private static readonly Color FreeBack = Color.FromRgb(0xF2, 0xFB, 0xF5);
     private static readonly Color FreeLine = Color.FromRgb(0x9F, 0xD4, 0xB4);
 
-    /// <summary>새 칸이면 "한 번 사면 10칸을 다 열기 전까지 못 바꾼다"는 쪽지, 다 열었으면 언제든 바꿀 수 있다는 쪽지.</summary>
     private static readonly FontFamily KoreanFont = new(OperatingSystem.IsMacOS() ? "Apple SD Gothic Neo" : "Malgun Gothic");
 
-    private static Control ColorNote(bool recolor)
+    /// <summary>새 칸이면 "한 번 사면 10칸을 다 열기 전까지 못 바꾼다"는 쪽지, 다 열었으면 생선 price개로 언제든 바꿀 수 있다는 쪽지.</summary>
+    private static Control ColorNote(bool recolor, int price)
     {
         var ink = recolor ? FreeInk : LockInk;
         var text = new TextBlock
@@ -184,8 +179,8 @@ internal static class Dialogs
         };
         if (recolor)
         {
-            text.Text = KeepWordsTogether(Loc.T("10칸을 모두 열어서 이 칸 색은 언제든 다시 바꿀 수 있어요.",
-                "All 10 slots are open, so you can change this color anytime."));
+            text.Text = KeepWordsTogether(Loc.T($"10칸을 모두 열어서 이 칸 색은 언제든 생선 {GameArt.FormatCount(price)}개로 바꿀 수 있어요.",
+                $"All 10 slots are open, so you can change this color anytime for {GameArt.FormatCount(price)} fish."));
         }
         else
         {

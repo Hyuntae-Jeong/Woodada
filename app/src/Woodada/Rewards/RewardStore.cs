@@ -158,12 +158,18 @@ public sealed class RewardStore
     /// </summary>
     public bool CanRecolorCustomSlots => CustomSlotsOpened >= RewardCatalog.CustomSlotCount;
 
-    /// <summary>10칸을 모두 열었으면 연 칸의 색을 생선 없이 바꾼다. 아니면 아무것도 하지 않는다.</summary>
-    public void SetCustomColor(int index, string hex)
+    /// <summary>
+    /// 10칸을 모두 열었으면 생선 CustomRecolorPrice개로 연 칸의 색을 바꾼다. 같은 색이면 생선을 쓰지 않고 true.
+    /// 아직 10칸을 다 열지 않았거나 생선이 모자라면 false.
+    /// </summary>
+    public bool TryRecolorCustomSlot(int index, string hex)
     {
-        if (!CanRecolorCustomSlots || index < 0 || index >= Current.CustomColors.Count) return;
+        if (!CanRecolorCustomSlots || index < 0 || index >= Current.CustomColors.Count) return false;
+        if (string.Equals(Current.CustomColors[index], hex, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!Spend(RewardCatalog.CustomRecolorPrice)) return false;
         Current.CustomColors[index] = hex;
         Save();
+        return true;
     }
 
     // ───────────────────────── 러너 ─────────────────────────

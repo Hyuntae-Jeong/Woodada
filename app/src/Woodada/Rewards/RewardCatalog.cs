@@ -46,8 +46,11 @@ public static class RewardCatalog
     /// <summary>아무 색이나 직접 골라 넣는 칸 수.</summary>
     public const int CustomSlotCount = 10;
 
-    /// <summary>나만의 색 칸은 앞에서부터 차례로 연다. 첫 칸 500, 한 칸마다 100씩 오른다.</summary>
-    public static int CustomSlotPrice(int index) => 500 + 100 * index;
+    /// <summary>나만의 색 칸은 앞에서부터 차례로 연다. 모든 칸이 500이다(예전에는 첫 칸 500에서 한 칸마다 100씩 올랐다).</summary>
+    public static int CustomSlotPrice(int index) => 500;
+
+    /// <summary>10칸을 모두 연 뒤 칸 하나의 색을 바꾸는 값. 다 모은 뒤에도 생선 쓸 곳이 남게 한다.</summary>
+    public const int CustomRecolorPrice = 100;
 
     /// <summary>처음부터 갖고 있는 러너.</summary>
     public const string FreeRunnerId = "cat";

@@ -401,7 +401,8 @@ internal sealed class SettingsWindow : Window
         }
         page.Children.Add(presets);
 
-        page.Children.Add(SectionHeader(Loc.T("나만의 색", "My colors"), Loc.T("직접 고른 색을 담아요. 앞 칸부터 열리고, 10칸을 다 열면 색을 바꿀 수 있어요", "Colors you pick yourself. Slots open in order; open all 10 to recolor them")));
+        page.Children.Add(SectionHeader(Loc.T("나만의 색", "My colors"), Loc.T($"직접 고른 색을 담아요. 앞 칸부터 열리고, 10칸을 다 열면 생선 {RewardCatalog.CustomRecolorPrice}개로 색을 바꿀 수 있어요",
+            $"Colors you pick yourself. Slots open in order; open all 10 to recolor them for {RewardCatalog.CustomRecolorPrice} fish")));
         var customs = TileRow();
         for (int i = 0; i < RewardCatalog.CustomSlotCount; i++)
         {
@@ -576,8 +577,8 @@ internal sealed class SettingsWindow : Window
             if (!_rewards.CanRecolorCustomSlots)
                 return wearing ? Loc.T($"{name} — 입고 있어요", $"{name} — wearing it") : Loc.T($"{name} — 눌러서 입혀요", $"{name} — click to wear");
             return wearing
-                ? Loc.T($"{name} — 입고 있어요. 한 번 더 누르면 색을 바꿀 수 있어요", $"{name} — wearing it. Click again to change its color")
-                : Loc.T($"{name} — 눌러서 입혀요. 오른쪽 클릭하면 색을 바꿔요", $"{name} — click to wear, right-click to change its color");
+                ? Loc.T($"{name} — 입고 있어요. 한 번 더 누르면 생선 {RewardCatalog.CustomRecolorPrice}개로 색을 바꿀 수 있어요", $"{name} — wearing it. Click again to change its color for {RewardCatalog.CustomRecolorPrice} fish")
+                : Loc.T($"{name} — 눌러서 입혀요. 오른쪽 클릭하면 생선 {RewardCatalog.CustomRecolorPrice}개로 색을 바꿔요", $"{name} — click to wear, right-click to change its color for {RewardCatalog.CustomRecolorPrice} fish");
         }
         string price = GameArt.FormatCount(RewardCatalog.CustomSlotPrice(index));
         if (index > opened) return Loc.T($"{name} — 앞 칸을 먼저 열어야 해요 (생선 {price}개)", $"{name} — open the slot before it first ({price} fish)");
@@ -627,7 +628,14 @@ internal sealed class SettingsWindow : Window
                         $"Open all 10 of My colors to recolor slots (now {opened}/{RewardCatalog.CustomSlotCount})");
                     return;
                 }
-                if (await PickColorAsync(hex, index, buy: null) is { } picked) Recolor(index, hex, picked);
+                if (await PickColorAsync(hex, index, recolor: true, RewardCatalog.CustomRecolorPrice) is not { } picked || SameColor(picked, hex)) return;
+                if (!_rewards.TryRecolorCustomSlot(index, picked))
+                {
+                    _catsHint.Text = CustomHint(index);
+                    return;
+                }
+                Recolor(hex, picked);
+                _catsHint.Text = Loc.T($"나만의 색 {index + 1}번 칸 색을 바꿨어요", $"Changed the color of My color slot {index + 1}");
                 return;
             }
             Wear(hex);
@@ -644,7 +652,7 @@ internal sealed class SettingsWindow : Window
         // 색 고르기 창에서 고양이에 입혀 보며 고르고, "생선 N개로 사기"를 누르면 바로 산다. 취소하면 아무것도 바뀌지 않는다.
         EndTrial();
         int price = RewardCatalog.CustomSlotPrice(index);
-        if (await PickColorAsync(r.Color, index, (price, _rewards.Fish)) is not { } chosen) return;
+        if (await PickColorAsync(r.Color, index, recolor: false, price) is not { } chosen) return;
         if (!_rewards.TryBuyCustomSlot(chosen))
         {
             _catsHint.Text = CustomHint(index);
@@ -710,16 +718,15 @@ internal sealed class SettingsWindow : Window
         Dialogs.ConfirmAsync(this, Loc.T("잠금 해제", "Unlock"),
             Loc.T($"{question}\n\n남는 생선: {GameArt.FormatCount(_rewards.Fish - price)}개", $"{question}\n\nFish left: {GameArt.FormatCount(_rewards.Fish - price)}"));
 
-    private Task<string?> PickColorAsync(string initial, int slotIndex, (int Price, long Fish)? buy) =>
-        Dialogs.PickColorAsync(this, initial, slotIndex, buy);
+    private Task<string?> PickColorAsync(string initial, int slotIndex, bool recolor, int price) =>
+        Dialogs.PickColorAsync(this, initial, slotIndex, recolor, price, _rewards.Fish);
 
     /// <summary>
-    /// 나만의 색 칸의 색을 바꾼다. 그 색을 입고 있던 고양이도 새 색으로 갈아입힌다.
+    /// 나만의 색 칸의 색을 바꾼 뒤, 그 색을 입고 있던 고양이도 새 색으로 갈아입힌다.
     /// 그대로 두면 칸에서 빠진 색을 계속 입고 있게 된다.
     /// </summary>
-    private void Recolor(int index, string oldHex, string newHex)
+    private void Recolor(string oldHex, string newHex)
     {
-        _rewards.SetCustomColor(index, newHex);
         if (_rewards.OwnsColor(oldHex)) return; // 다른 칸이나 팔레트에 같은 색이 남아 있으면 그대로 입어도 된다
         bool changed = false;
         foreach (var r in _working.Runners.Where(r => SameColor(r.Color, oldHex)))
