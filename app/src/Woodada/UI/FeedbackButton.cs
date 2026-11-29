@@ -5,7 +5,7 @@ using Avalonia.Layout;
 namespace Woodada.UI;
 
 /// <summary>
-/// "의견 보내기 ▾" 버튼. 누르면 보낼 곳을 고르는 작은 메뉴가 뜬다. 일반 탭 버전 줄과 공지 탭 맨 아래에 같은 것을 둔다.
+/// "의견 보내기 ▾" 버튼. 누르면 보낼 곳을 고르는 작은 메뉴가 뜬다. 공지 탭 맨 아래에 둔다.
 /// 지금은 모두 GitHub(계정 필요)로 가고, 항목 앞 GitHub 아이콘으로 그걸 알린다. 계정 없이 보내는 구글 폼을 만들면 맨 위에 한 줄 더한다.
 /// </summary>
 internal static class FeedbackButton

@@ -1509,21 +1509,25 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>
     /// 카드 아래 버전 줄. 설정이 아니라 정보라서 카드 밖에 흐리게 둔다.
-    /// 의견 보내기 메뉴의 버그 제보는 버전·OS를 미리 채운 GitHub 양식을 열어, 사용자가 버전을 찾지 않아도 되게 한다.
+    /// 오른쪽에는 홈페이지·GitHub로 가는 버튼. 의견 보내기는 공지 탭 맨 아래에만 둔다.
     /// </summary>
     private static Control BuildAboutRow()
     {
         var version = Label($"Woodada {ExternalLinks.VersionText}", GameArt.FontNote, GameArt.SubText);
         version.VerticalAlignment = VerticalAlignment.Center;
 
-        var report = FeedbackButton.Create();
-        Grid.SetColumn(report, 1);
+        var homepage = new GameButton(Loc.T("홈페이지 방문하기", "Visit the website"));
+        homepage.Click += (_, _) => ExternalLinks.Open(ExternalLinks.HomepageUrl());
+        var github = new GameButton(Loc.T("GitHub 방문하기", "Visit GitHub"));
+        github.Click += (_, _) => ExternalLinks.Open(ExternalLinks.RepositoryUrl());
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { homepage, github } };
+        Grid.SetColumn(links, 1);
 
         return new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             Margin = new Thickness(4, 10, 0, 0),
-            Children = { version, report },
+            Children = { version, links },
         };
     }
 

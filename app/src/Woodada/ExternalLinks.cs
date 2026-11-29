@@ -45,6 +45,12 @@ internal static class ExternalLinks
 
     private const string SiteUrl = "https://hyuntae-jeong.github.io/Woodada/";
 
+    /// <summary>홈페이지 첫 화면. 앱과 같은 언어로 열린다.</summary>
+    public static string HomepageUrl() => WithAppLanguage(SiteUrl);
+
+    /// <summary>GitHub 저장소 첫 화면.</summary>
+    public static string RepositoryUrl() => RepoUrl;
+
     /// <summary>
     /// 홈페이지의 스킨 프로필 페이지(docs/cats/&lt;id&gt;/). 페이지가 앱과 같은 언어로 열리게 ?lang=을 붙인다.
     /// 페이지가 있는 건 공개한 스킨뿐이라, 부르는 쪽에서 SkinInfo.Released를 먼저 본다.
