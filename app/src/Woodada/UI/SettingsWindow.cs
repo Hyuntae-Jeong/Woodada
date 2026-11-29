@@ -56,12 +56,17 @@ internal sealed class SettingsWindow : Window
     private readonly TextBlock _catsHint = new();
     private readonly StackPanel _trialButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly GameButton _trialBuy = new("", primary: true);
-    private readonly GameButton _trialRepick = new(Loc.T("다른 색", "Other color"));
     private readonly GameButton _trialCancel = new(Loc.T("그만", "Stop"));
     private Trial? _trial;
 
-    /// <summary>사기 전에 입어 보는 색. Preset이 없으면 나만의 색 칸(CustomIndex)이다.</summary>
-    private sealed record Trial(string Hex, string Label, int Price, PresetColor? Preset, int CustomIndex);
+    /// <summary>
+    /// 사기 전에 입어 보는 팔레트 색. 나만의 색 칸은 색 고르기 창에서 고양이를 보며 고르고 바로 사니 여기에 오지 않는다.
+    /// </summary>
+    private sealed record Trial(PresetColor Preset)
+    {
+        public string Hex => Preset.Hex;
+        public int Price => Preset.Price;
+    }
 
     // 고양이 탭: 스페셜 스킨 줄
     private readonly List<(RunnerSkin Skin, ShopTile Tile)> _skinTiles = new();
@@ -412,15 +417,13 @@ internal sealed class SettingsWindow : Window
         }
         page.Children.Add(customs);
 
-        // 색 칸 아래 안내 상자. 입어 보는 중에는 오른쪽에 사기 · 다른 색 · 그만 버튼이 붙는다.
+        // 색 칸 아래 안내 상자. 입어 보는 중에는 오른쪽에 사기 · 그만 버튼이 붙는다.
         _trialButtons.Margin = new Thickness(0, 0, 6, 0);
         _trialButtons.VerticalAlignment = VerticalAlignment.Center;
         _trialButtons.IsVisible = false;
         _trialBuy.Click += (_, _) => BuyTrial();
-        _trialRepick.Click += (_, _) => RepickTrial();
         _trialCancel.Click += (_, _) => EndTrial();
         _trialButtons.Children.Add(_trialBuy);
-        _trialButtons.Children.Add(_trialRepick);
         _trialButtons.Children.Add(_trialCancel);
         page.Children.Add(BuildSkinRow());
         _gotoGacha.Click += (_, _) => ShowPage(Page.Gacha);
@@ -523,17 +526,14 @@ internal sealed class SettingsWindow : Window
             tile.State = _rewards.Owns(color)
                 ? (SameColor(color.Hex, wearing) ? TileState.Equipped : TileState.Owned)
                 : (fish >= color.Price ? TileState.Buyable : TileState.TooExpensive);
-            tile.Previewing = _trial?.Preset?.Id == color.Id;
+            tile.Previewing = _trial?.Preset.Id == color.Id;
         }
         int opened = _rewards.CustomSlotsOpened;
         for (int i = 0; i < _customTiles.Count; i++)
         {
             var tile = _customTiles[i];
-            bool trying = _trial is { Preset: null } t && t.CustomIndex == i;
-            // 입어 보는 칸은 고른 색을 미리 담아 보여준다.
-            string? hex = i < opened ? _rewards.Current.CustomColors[i] : trying ? _trial!.Hex : null;
+            string? hex = i < opened ? _rewards.Current.CustomColors[i] : null;
             tile.Art = (ctx, box, scaling) => DrawCatSwatch(ctx, box, hex, scaling);
-            tile.Previewing = trying;
             tile.State = i < opened
                 ? (SameColor(hex, wearing) ? TileState.Equipped : TileState.Owned)
                 : i > opened ? TileState.Unavailable
@@ -562,7 +562,8 @@ internal sealed class SettingsWindow : Window
             return SameColor(c.Hex, Selected?.Color)
                 ? Loc.T($"{c.Name} — 지금 입고 있어요", $"{c.Name} — wearing it now")
                 : Loc.T($"{c.Name} — 눌러서 입혀요", $"{c.Name} — click to wear");
-        return LockedHint(c.Name, c.Price, Loc.T("눌러서 입어 보고 살 수 있어요", "Click to try it on and buy"));
+        return LockedHint(c.Name, c.Price, Loc.T("눌러서 입어 보고 살 수 있어요", "Click to try it on and buy"),
+            Loc.T("입어 보기는 지금도 돼요", "you can still try it on"));
     }
 
     private string CustomHint(int index)
@@ -580,16 +581,19 @@ internal sealed class SettingsWindow : Window
         }
         string price = GameArt.FormatCount(RewardCatalog.CustomSlotPrice(index));
         if (index > opened) return Loc.T($"{name} — 앞 칸을 먼저 열어야 해요 (생선 {price}개)", $"{name} — open the slot before it first ({price} fish)");
-        return LockedHint(name, RewardCatalog.CustomSlotPrice(index), Loc.T("눌러서 색을 고르면 입어 보고 살 수 있어요", "Click to pick a color, try it on, and buy"));
+        return LockedHint(name, RewardCatalog.CustomSlotPrice(index), Loc.T("눌러서 색을 고르고 바로 살 수 있어요", "Click to pick a color and buy it"),
+            Loc.T("색 골라 보기는 지금도 돼요", "you can still pick a color to see it"));
     }
 
-    private string LockedHint(string name, int price, string action)
+    /// <param name="stillCan">생선이 모자라도 할 수 있는 일(입어 보기 등). 괄호로 덧붙인다.</param>
+    private string LockedHint(string name, int price, string action, string? stillCan = null)
     {
         long fish = _rewards.Fish;
         string cost = Loc.T($"{name} — 생선 {GameArt.FormatCount(price)}개", $"{name} — {GameArt.FormatCount(price)} fish");
         string more = GameArt.FormatCount(price - fish);
+        string extra = stillCan is null ? "" : $" ({stillCan})";
         return fish >= price ? $"{cost}. {action}"
-            : Loc.T($"{cost}. {more}개 더 모으면 열 수 있어요 (입어 보기는 지금도 돼요)", $"{cost}. {more} more to unlock (you can still try it on)");
+            : Loc.T($"{cost}. {more}개 더 모으면 열 수 있어요{extra}", $"{cost}. {more} more to unlock{extra}");
     }
 
     private void OnPresetClicked(PresetColor color)
@@ -603,7 +607,7 @@ internal sealed class SettingsWindow : Window
             _catsHint.Text = Loc.T($"{RunnerName(r)}가 {color.Name} 색을 입었어요", $"The {RunnerName(r)} is now wearing {color.Name}");
             return;
         }
-        StartTrial(new Trial(color.Hex, Loc.T($"{color.Name} 색", color.Name), color.Price, color, -1));
+        StartTrial(new Trial(color));
     }
 
     private async void OnCustomClicked(int index, bool rightClick)
@@ -623,7 +627,7 @@ internal sealed class SettingsWindow : Window
                         $"Open all 10 of My colors to recolor slots (now {opened}/{RewardCatalog.CustomSlotCount})");
                     return;
                 }
-                if (await PickColorAsync(hex, index, recolor: true) is { } picked) Recolor(index, hex, picked);
+                if (await PickColorAsync(hex, index, buy: null) is { } picked) Recolor(index, hex, picked);
                 return;
             }
             Wear(hex);
@@ -637,13 +641,20 @@ internal sealed class SettingsWindow : Window
             _catsHint.Text = CustomHint(index);
             return;
         }
-        // 색을 고르면 바로 사지 않고 미리보기 고양이에 입혀 본다. 고르다 취소하면 아무것도 바뀌지 않는다.
-        string initial = _trial is { Preset: null } t && t.CustomIndex == index ? t.Hex : r.Color;
-        if (await PickColorAsync(initial, index, recolor: false) is not { } chosen) return;
-        StartTrial(new Trial(chosen, Loc.T("고른 색", "the color you picked"), RewardCatalog.CustomSlotPrice(index), null, index));
+        // 색 고르기 창에서 고양이에 입혀 보며 고르고, "생선 N개로 사기"를 누르면 바로 산다. 취소하면 아무것도 바뀌지 않는다.
+        EndTrial();
+        int price = RewardCatalog.CustomSlotPrice(index);
+        if (await PickColorAsync(r.Color, index, (price, _rewards.Fish)) is not { } chosen) return;
+        if (!_rewards.TryBuyCustomSlot(chosen))
+        {
+            _catsHint.Text = CustomHint(index);
+            return;
+        }
+        Wear(chosen);
+        _catsHint.Text = Loc.T($"나만의 색 {index + 1}번 칸을 열었어요! {RunnerName(r)}가 입었어요", $"Opened My color slot {index + 1}! The {RunnerName(r)} is wearing it");
     }
 
-    // ───────── 입어 보기: 사기 전에 미리보기 고양이에만 색을 입혀 본다 ─────────
+    // ───────── 입어 보기: 팔레트 색을 사기 전에 미리보기 고양이에만 입혀 본다 ─────────
 
     private void StartTrial(Trial trial)
     {
@@ -678,22 +689,13 @@ internal sealed class SettingsWindow : Window
         _trialBuy.Text = affordable
             ? Loc.T($"생선 {GameArt.FormatCount(t.Price)}개로 사기", $"Buy for {GameArt.FormatCount(t.Price)} fish")
             : Loc.T($"생선 {GameArt.FormatCount(t.Price - fish)}개 부족", $"{GameArt.FormatCount(t.Price - fish)} fish short");
-        _trialRepick.IsVisible = t.Preset is null;
-        string what = t.Preset is null ? Loc.T($"{t.CustomIndex + 1}번 칸에 담을 {t.Label}", $"{t.Label} for slot {t.CustomIndex + 1}") : t.Label;
-        _catsHint.Text = Loc.T($"{RunnerName(r)}가 {what}을 입어 보는 중이에요", $"The {RunnerName(r)} is trying on {what}");
-    }
-
-    private async void RepickTrial()
-    {
-        if (_trial is not { Preset: null } t) return;
-        if (await PickColorAsync(t.Hex, t.CustomIndex, recolor: false) is { } picked) StartTrial(t with { Hex = picked });
+        _catsHint.Text = Loc.T($"{RunnerName(r)}가 {t.Preset.Name} 색을 입어 보는 중이에요", $"The {RunnerName(r)} is trying on {t.Preset.Name}");
     }
 
     private void BuyTrial()
     {
         if (_trial is not { } t || Selected is not { } r) return;
-        bool bought = t.Preset is { } preset ? _rewards.TryBuy(preset) : _rewards.TryBuyCustomSlot(t.Hex);
-        if (!bought)
+        if (!_rewards.TryBuy(t.Preset))
         {
             UpdateTrialBar();
             return;
@@ -701,17 +703,15 @@ internal sealed class SettingsWindow : Window
         _trial = null;
         Wear(t.Hex);
         UpdateTrialBar();
-        _catsHint.Text = t.Preset is { } p
-            ? Loc.T($"{p.Name} 색을 얻었어요! {RunnerName(r)}가 입었어요", $"Got {p.Name}! The {RunnerName(r)} is wearing it")
-            : Loc.T($"나만의 색 {t.CustomIndex + 1}번 칸을 열었어요! {RunnerName(r)}가 입었어요", $"Opened My color slot {t.CustomIndex + 1}! The {RunnerName(r)} is wearing it");
+        _catsHint.Text = Loc.T($"{t.Preset.Name} 색을 얻었어요! {RunnerName(r)}가 입었어요", $"Got {t.Preset.Name}! The {RunnerName(r)} is wearing it");
     }
 
     private Task<bool> ConfirmPurchaseAsync(string question, int price) =>
         Dialogs.ConfirmAsync(this, Loc.T("잠금 해제", "Unlock"),
             Loc.T($"{question}\n\n남는 생선: {GameArt.FormatCount(_rewards.Fish - price)}개", $"{question}\n\nFish left: {GameArt.FormatCount(_rewards.Fish - price)}"));
 
-    private Task<string?> PickColorAsync(string initial, int slotIndex, bool recolor) =>
-        Dialogs.PickColorAsync(this, initial, slotIndex, recolor);
+    private Task<string?> PickColorAsync(string initial, int slotIndex, (int Price, long Fish)? buy) =>
+        Dialogs.PickColorAsync(this, initial, slotIndex, buy);
 
     /// <summary>
     /// 나만의 색 칸의 색을 바꾼다. 그 색을 입고 있던 고양이도 새 색으로 갈아입힌다.

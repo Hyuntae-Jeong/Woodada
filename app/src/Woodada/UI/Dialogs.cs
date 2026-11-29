@@ -90,12 +90,16 @@ internal static class Dialogs
     /// 색깔 바퀴 가운데서 고양이가 고른 색으로 달리고, 아래 막대로 진하기·밝기를 맞춘다. 색 코드 칸을 누르면 직접 칠 수 있다.
     /// </summary>
     /// <param name="slotIndex">0부터 센 칸 번호.</param>
-    /// <param name="recolor">10칸을 다 열어서 산 칸의 색을 바꾸는 중인지. 아니면 새 칸을 사기 전에 입어 볼 색을 고르는 중이다.</param>
-    public static Task<string?> PickColorAsync(Window owner, string initialHex, int slotIndex, bool recolor) =>
-        NewColorPicker(initialHex, slotIndex, recolor).ShowDialog<string?>(owner);
+    /// <param name="buy">
+    /// 새 칸을 사는 중이면 그 칸 값과 지금 생선 수. 확인 버튼이 "생선 N개로 사기"가 되고, 모자라면 눌리지 않는다.
+    /// null이면 10칸을 다 열어서 산 칸의 색을 바꾸는 중이다.
+    /// </param>
+    public static Task<string?> PickColorAsync(Window owner, string initialHex, int slotIndex, (int Price, long Fish)? buy) =>
+        NewColorPicker(initialHex, slotIndex, buy).ShowDialog<string?>(owner);
 
-    private static Window NewColorPicker(string initialHex, int slotIndex, bool recolor)
+    private static Window NewColorPicker(string initialHex, int slotIndex, (int Price, long Fish)? buy)
     {
+        bool recolor = buy is null;
         int n = slotIndex + 1;
         var dialog = NewDialog(recolor ? Loc.T($"나만의 색 {n}번 칸 색 바꾸기", $"Recolor My color {n}") : Loc.T($"나만의 색 {n}번 칸", $"My color {n}"), 380);
         var color = new PickedColor(ColorUtil.Parse(initialHex, Colors.Black));
@@ -120,7 +124,14 @@ internal static class Dialogs
             },
         };
 
-        var ok = DialogButton(recolor ? Loc.T("바꾸기", "Change") : Loc.T("입어 보기", "Try it on"), primary: true);
+        var ok = DialogButton(Loc.T("바꾸기", "Change"), primary: true);
+        if (buy is { } b)
+        {
+            ok.IsEnabled = b.Fish >= b.Price;
+            ok.Text = ok.IsEnabled
+                ? Loc.T($"생선 {GameArt.FormatCount(b.Price)}개로 사기", $"Buy for {GameArt.FormatCount(b.Price)} fish")
+                : Loc.T($"생선 {GameArt.FormatCount(b.Price - b.Fish)}개 부족", $"{GameArt.FormatCount(b.Price - b.Fish)} fish short");
+        }
         var cancel = DialogButton(Loc.T("취소", "Cancel"), primary: false);
         ok.Click += (_, _) => dialog.Close(ColorUtil.ToHex(color.Color));
         cancel.Click += (_, _) => dialog.Close(null);
@@ -129,7 +140,8 @@ internal static class Dialogs
         {
             if (hex.Editing) return; // 코드를 치는 동안의 Enter·Esc는 코드 칸 몫이다
             if (e.Key == Key.Escape) dialog.Close(null);
-            else if (e.Key == Key.Enter) dialog.Close(ColorUtil.ToHex(color.Color));
+            // 사는 창에서는 Enter로 생선이 나가지 않게, 버튼을 눌러야만 산다.
+            else if (e.Key == Key.Enter && recolor) dialog.Close(ColorUtil.ToHex(color.Color));
         };
         return dialog;
     }
@@ -159,7 +171,7 @@ internal static class Dialogs
     private static readonly Color FreeBack = Color.FromRgb(0xF2, 0xFB, 0xF5);
     private static readonly Color FreeLine = Color.FromRgb(0x9F, 0xD4, 0xB4);
 
-    /// <summary>새 칸이면 "한 번 정하면 10칸을 다 열기 전까지 못 바꾼다"는 쪽지, 다 열었으면 언제든 바꿀 수 있다는 쪽지.</summary>
+    /// <summary>새 칸이면 "한 번 사면 10칸을 다 열기 전까지 못 바꾼다"는 쪽지, 다 열었으면 언제든 바꿀 수 있다는 쪽지.</summary>
     private static readonly FontFamily KoreanFont = new(OperatingSystem.IsMacOS() ? "Apple SD Gothic Neo" : "Malgun Gothic");
 
     private static Control ColorNote(bool recolor)
@@ -182,7 +194,7 @@ internal static class Dialogs
             if (Loc.Korean) text.FontFamily = KoreanFont;
             text.Inlines = new InlineCollection
             {
-                new Run(KeepWordsTogether(Loc.T("한 번 정하면 ", "Once you buy it, this color stays "))),
+                new Run(KeepWordsTogether(Loc.T("한 번 사면 ", "Once you buy it, this color stays "))),
                 new Run(KeepWordsTogether(Loc.T("나만의 색 10칸을 모두 열기 전까지", "until all 10 My colors are open"))) { FontWeight = FontWeight.Bold },
                 new Run(KeepWordsTogether(Loc.T(" 이 칸 색은 바꿀 수 없어요.", ". Pick carefully!"))),
             };
