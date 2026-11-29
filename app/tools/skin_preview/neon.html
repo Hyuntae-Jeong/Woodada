@@ -54,7 +54,7 @@ button{cursor:pointer;padding:4px 12px}
         <option value="#F4A261">치즈</option><option value="#6D8BA8">고등어</option>
         <option value="#9A9AA0">회색</option><option value="#C9825B">삼색</option>
         <option value="#7FB8A4">민트</option><option value="#E6C55A">레몬</option>
-        <option value="#AE8FC7">라벤더</option><option value="#D9626B">체리</option></select></label>
+        <option value="#AE8FC7">라벤더</option><option value="#D9626B">체리</option><option value="#FFDDF8">파스텔 분홍</option><option value="#C8C8C8">연회색</option></select></label>
       <label>네온 색 <select autocomplete="off" id="neon">
         <option value="auto" selected>자동 (몸색 따라)</option><option value="#3EF0FF">청록</option>
         <option value="#FF4FB0">핑크</option><option value="#B6FF3E">라임</option>
@@ -130,12 +130,14 @@ function hslHex(h, s, l) {
   const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return rgbHex([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
 }
-// 자동 네온 색: 몸색에 색감이 있으면 같은 색상(hue)을 채도 최대로 끌어올리고, 무채색(까망·하양·회색)이면 청록.
+// 자동 네온 색: 까망·하양만 청록. 채도가 뚜렷하면 같은 색상(hue)을 채도 최대로, 흐린 색은 채도 세 배(시안 C), 채도가 없으면 은빛.
 function neonColor() {
   if (P.neon !== 'auto') return P.neon;
+  if (['#1E1E22', '#ECE7DF'].includes(P.color.toUpperCase())) return '#3EF0FF';
   const c = hsl(P.color);
-  if (!(c.s >= 0.25 && (c.l >= 0.15 && c.l <= 0.85 || c.s * (1 - Math.abs(2 * c.l - 1)) >= 0.10))) return '#3EF0FF';
-  return hslHex(c.h, 1, 0.6);
+  if (c.s >= 0.25) return hslHex(c.h, 1, 0.6);
+  if (c.s < 0.01) return '#E4E4EA';
+  return hslHex(c.h, Math.min(1, c.s * 3), 0.65);
 }
 function lum(h) { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 

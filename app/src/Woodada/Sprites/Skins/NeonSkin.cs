@@ -43,7 +43,7 @@ internal static class NeonSkin
         Core,
     }
 
-    /// <summary>몸색에 색감이 없을 때(까망·하양·회색) 쓰는 네온 색.</summary>
+    /// <summary>기본 색 까망·하양일 때 쓰는 네온 색.</summary>
     private static readonly Color DefaultNeon = Color.FromRgb(0x3E, 0xF0, 0xFF);
 
     /// <summary>관 두께(화면 단위). 1이면 몸 테두리 안쪽 1단위가 그대로 관이다.</summary>
@@ -85,12 +85,24 @@ internal static class NeonSkin
     /// <summary>몸 위로 번지는 발광이 잘리지 않을 여유(화면 단위).</summary>
     public static int Headroom => PaddingUnits;
 
+    /// <summary>색이 아예 없는(회색 계열) 나만의 색일 때 쓰는 은빛 네온 색.</summary>
+    private static readonly Color SilverNeon = Color.FromRgb(0xE4, 0xE4, 0xEA);
+
     /// <summary>
-    /// 네온관 색. 몸색에 색감이 있으면 같은 색상(hue)을 채도 최대로 끌어올리고, 무채색이면 청록.
+    /// 네온관 색. 기본 색 까망·하양만 청록이고, 나머지는 모두 몸색을 따른다.
+    /// 채도가 뚜렷하면(0.25 이상) 같은 색상(hue)을 채도 최대로 끌어올리고, 흐린 색(회색·고등어·민트 등)은
+    /// 채도를 세 배로 올려 원래 느낌을 살린다(사용자가 고른 시안 C). 채도가 아예 없으면 은빛.
     /// 설정 창이 스킨 칸 바탕을 고를 때도 이 색을 본다.
     /// </summary>
-    public static Color TubeColor(Color chosen) =>
-        ColorUtil.IsChromatic(chosen, 0.25) ? new HslColor(1, chosen.ToHsl().H, 1, 0.6).ToRgb() : DefaultNeon;
+    public static Color TubeColor(Color chosen)
+    {
+        var preset = Woodada.Rewards.RewardCatalog.FindPreset($"#{chosen.R:X2}{chosen.G:X2}{chosen.B:X2}");
+        if (preset?.Id is "black" or "white") return DefaultNeon;
+        var hsl = chosen.ToHsl();
+        if (hsl.S >= 0.25) return new HslColor(1, hsl.H, 1, 0.6).ToRgb();
+        if (hsl.S < 0.01) return SilverNeon;
+        return new HslColor(1, hsl.H, Math.Min(1, hsl.S * 3), 0.65).ToRgb();
+    }
 
     public static double Strength(double usagePercent) =>
         MinStrength + (1 - MinStrength) * Math.Clamp(usagePercent / FullUsage, 0, 1);
