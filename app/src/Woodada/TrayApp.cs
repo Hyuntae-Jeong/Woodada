@@ -28,6 +28,7 @@ internal sealed class TrayApp : IDisposable
     private readonly NativeMenu _menu = new();
     private readonly NativeMenuItem _settingsItem;
     private readonly NativeMenuItem _startupItem;
+    private readonly NativeMenuItem _restartItem;
     private readonly NativeMenuItem _quitItem;
     private readonly DispatcherTimer _tooltipTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly CancellationTokenSource _updateCts = new();
@@ -82,10 +83,13 @@ internal sealed class TrayApp : IDisposable
             IsChecked = SafeIsStartupEnabled(),
         };
         _startupItem.Click += (_, _) => ToggleStartup();
+        _restartItem = new NativeMenuItem();
+        _restartItem.Click += (_, _) => Restart();
         _quitItem = new NativeMenuItem();
         _quitItem.Click += (_, _) => _lifetime.Shutdown();
         _menu.Items.Add(_settingsItem);
         _menu.Items.Add(_startupItem);
+        _menu.Items.Add(_restartItem);
         _menu.Items.Add(_quitItem);
         LabelMenu();
         _store.Changed += (_, _) => OnLanguageMaybeChanged();
@@ -284,11 +288,22 @@ internal sealed class TrayApp : IDisposable
         }
     }
 
+    /// <summary>
+    /// 같은 실행 파일을 새로 띄우고 끝낸다. 개발용으로 띄웠으면 개발용이, 설치한 앱이면 설치한 앱이 다시 뜬다.
+    /// 새 앱은 이 앱이 끝나길 기다렸다가 뜬다. 띄우지 못하면 끝내지 않고 그대로 둔다.
+    /// </summary>
+    private void Restart()
+    {
+        if (Updater.StartRestart()) _lifetime.Shutdown();
+        else Toast.Show("Woodada", Loc.T("다시 시작하지 못했어요. 종료 후 직접 실행해 주세요.", "Couldn't restart. Quit and open Woodada again."));
+    }
+
     /// <summary>메뉴 글자를 지금 언어로 맞춘다.</summary>
     private void LabelMenu()
     {
         _settingsItem.Header = Loc.T("설정…", "Settings…");
         _startupItem.Header = _platform.StartupMenuLabel;
+        _restartItem.Header = Loc.T("재시작", "Restart");
         _quitItem.Header = Loc.T("종료", "Quit");
         if (_downloadItem is not null)
             _downloadItem.Header = Loc.T($"새 버전 v{_downloadVersion} 받기…", $"Get v{_downloadVersion}…");

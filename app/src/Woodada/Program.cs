@@ -12,6 +12,9 @@ internal static class Program
         // 자동 업데이트의 설치 단계로 실행됐으면 창 없이 exe(macOS는 .app)만 바꿔 끼우고 끝낸다.
         if (Updater.TryRunInstaller(args)) return;
 
+        // 트레이 메뉴 "재시작"으로 떴으면 이전 앱이 실행 잠금을 놓을 때까지 기다린다.
+        Updater.WaitForRestartedApp(args);
+
         // 두 번 실행하면 고양이가 겹쳐 두 배로 뛰므로 단일 인스턴스로 막는다.
         using var instance = TryLockSingleInstance();
         if (instance is null) return;
