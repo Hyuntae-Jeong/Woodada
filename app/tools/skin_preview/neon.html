@@ -134,7 +134,7 @@ function hslHex(h, s, l) {
 function neonColor() {
   if (P.neon !== 'auto') return P.neon;
   const c = hsl(P.color);
-  if (c.s < 0.25 || c.l < 0.15 || c.l > 0.85) return '#3EF0FF';
+  if (!(c.s >= 0.25 && (c.l >= 0.15 && c.l <= 0.85 || c.s * (1 - Math.abs(2 * c.l - 1)) >= 0.10))) return '#3EF0FF';
   return hslHex(c.h, 1, 0.6);
 }
 function lum(h) { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }

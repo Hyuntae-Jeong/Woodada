@@ -124,7 +124,7 @@ function hsl(hex) {
   return { h: (h * 60 + 360) % 360, s, l };
 }
 const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-const chromatic = (hex, minS) => { const c = hsl(hex); return c.s >= minS && c.l >= 0.15 && c.l <= 0.85; };
+const chromatic = (hex, minS) => { const c = hsl(hex); return c.s >= minS && (c.l >= 0.15 && c.l <= 0.85 || c.s * (1 - Math.abs(2 * c.l - 1)) >= 0.10); };
 // 앱의 GlitchSkin.PairFor: 기본은 빨강/청록. 몸색이 그중 하나와 색상이 30° 안으로 가까울 때만
 // 나머지 두 조합 중 몸색과 더 멀리 떨어진 쪽을 쓴다. 무채색은 늘 빨강/청록.
 function autoPair(body) {

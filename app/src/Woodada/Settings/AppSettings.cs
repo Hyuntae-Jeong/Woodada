@@ -142,10 +142,18 @@ public static class ColorUtil
 
     /// <summary>
     /// 스킨 효과 색과 겹칠 만큼 색이 뚜렷한지. 까망·하양·회색처럼 무채색이거나 아주 밝거나 어두우면 아니다.
+    /// 다만 아주 밝거나 어두워도 색감이 눈에 띄면(파스텔 분홍 #FFDDF8 같은 나만의 색) 색이 있는 걸로 본다.
+    /// 하양(#ECE7DF)은 채도는 높게 나와도 색 진하기(최대−최소 채널)가 0.05라서 그대로 무채색이다.
     /// </summary>
     public static bool IsChromatic(Color c, double minSaturation)
     {
         var hsl = c.ToHsl();
-        return hsl.S >= minSaturation && hsl.L is >= 0.15 and <= 0.85;
+        if (hsl.S < minSaturation) return false;
+        if (hsl.L is >= 0.15 and <= 0.85) return true;
+        double chroma = (Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B))) / 255.0;
+        return chroma >= MinEdgeChroma;
     }
+
+    /// <summary>아주 밝거나 어두운 색을 색 있는 걸로 볼 최소 색 진하기(0~1).</summary>
+    private const double MinEdgeChroma = 0.10;
 }

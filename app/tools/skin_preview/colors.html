@@ -84,7 +84,7 @@ function pairDistance(c, p) { return Math.min(hueDist(c.h, hsl(p.a).h), hueDist(
 function glitchPair(body) {
   if (!$('fix').checked) return 'rc';
   const c = hsl(body);
-  if (c.s < 0.25 || c.l > 0.85 || c.l < 0.15) return 'rc';
+  if (!(c.s >= 0.25 && (c.l >= 0.15 && c.l <= 0.85 || c.s * (1 - Math.abs(2 * c.l - 1)) >= 0.10))) return 'rc';
   if (pairDistance(c, PAIRS.rc) >= PAIR_CONFLICT) return 'rc';
   return pairDistance(c, PAIRS.mg) >= pairDistance(c, PAIRS.py) ? 'mg' : 'py';
 }
