@@ -623,7 +623,7 @@ internal sealed class SettingsWindow : Window
                         $"Open all 10 of My colors to recolor slots (now {opened}/{RewardCatalog.CustomSlotCount})");
                     return;
                 }
-                if (await PickColorAsync(hex) is { } picked) Recolor(index, hex, picked);
+                if (await PickColorAsync(hex, index, recolor: true) is { } picked) Recolor(index, hex, picked);
                 return;
             }
             Wear(hex);
@@ -639,7 +639,7 @@ internal sealed class SettingsWindow : Window
         }
         // 색을 고르면 바로 사지 않고 미리보기 고양이에 입혀 본다. 고르다 취소하면 아무것도 바뀌지 않는다.
         string initial = _trial is { Preset: null } t && t.CustomIndex == index ? t.Hex : r.Color;
-        if (await PickColorAsync(initial) is not { } chosen) return;
+        if (await PickColorAsync(initial, index, recolor: false) is not { } chosen) return;
         StartTrial(new Trial(chosen, Loc.T("고른 색", "the color you picked"), RewardCatalog.CustomSlotPrice(index), null, index));
     }
 
@@ -686,7 +686,7 @@ internal sealed class SettingsWindow : Window
     private async void RepickTrial()
     {
         if (_trial is not { Preset: null } t) return;
-        if (await PickColorAsync(t.Hex) is { } picked) StartTrial(t with { Hex = picked });
+        if (await PickColorAsync(t.Hex, t.CustomIndex, recolor: false) is { } picked) StartTrial(t with { Hex = picked });
     }
 
     private void BuyTrial()
@@ -710,7 +710,8 @@ internal sealed class SettingsWindow : Window
         Dialogs.ConfirmAsync(this, Loc.T("잠금 해제", "Unlock"),
             Loc.T($"{question}\n\n남는 생선: {GameArt.FormatCount(_rewards.Fish - price)}개", $"{question}\n\nFish left: {GameArt.FormatCount(_rewards.Fish - price)}"));
 
-    private Task<string?> PickColorAsync(string initial) => Dialogs.PickColorAsync(this, initial);
+    private Task<string?> PickColorAsync(string initial, int slotIndex, bool recolor) =>
+        Dialogs.PickColorAsync(this, initial, slotIndex, recolor);
 
     /// <summary>
     /// 나만의 색 칸의 색을 바꾼다. 그 색을 입고 있던 고양이도 새 색으로 갈아입힌다.

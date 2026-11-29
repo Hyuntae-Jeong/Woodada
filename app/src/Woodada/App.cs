@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Woodada.Update;
@@ -19,11 +18,6 @@ internal sealed class App : Application
         Name = "Woodada";
         RequestedThemeVariant = ThemeVariant.Light; // 설정 창 색(Theme)이 밝은 바탕에 맞춰져 있다
         Styles.Add(new FluentTheme());
-        // 나만의 색을 고르는 ColorView 모양.
-        Styles.Add(new StyleInclude(new Uri("avares://Woodada/"))
-        {
-            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml"),
-        });
         // Windows 트레이 메뉴는 예전 WinForms 메뉴 모양으로 그린다.
         if (OperatingSystem.IsWindows() && Platform.Windows.ClassicTrayMenu.Create() is { } trayMenu)
             Styles.Add(trayMenu);
