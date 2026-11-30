@@ -46,4 +46,9 @@
     <None Include="Assets\RunCat\LICENSE" CopyToOutputDirectory="PreserveNewest" Link="ThirdParty\RunCat365-LICENSE.txt" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 새 스킨 등장 연출 미리보기 앱(tools/RevealPreview)이 스킨 그리는 코드를 그대로 쓴다. -->
+    <InternalsVisibleTo Include="RevealPreview" />
+  </ItemGroup>
+
 </Project>

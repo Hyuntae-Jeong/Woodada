@@ -34,6 +34,9 @@ public sealed class Inventory
 
     /// <summary>냥뽑기 탭을 마지막으로 열어 새 스킨 알림(탭의 빨간 점)을 확인한 때(UTC).</summary>
     public DateTime? GachaTabOpenedAt { get; set; }
+
+    /// <summary>설정 창에서 등장 연출(SkinReveal)을 이미 본 스킨 Id. 한 스킨에 한 번만 보여 준다.</summary>
+    public List<string> RevealsShown { get; set; } = new();
 }
 
 /// <summary>뽑기 한 번의 결과. Skin이 None이면 꽝이고, Refund는 꽝일 때 돌려준 생선이다.</summary>
@@ -299,13 +302,38 @@ public sealed class RewardStore
         Save();
     }
 
-    /// <summary>개발용: 아직 없는 스킨을 모두 방금 나온 새 스킨으로 만들고, 탭 빨간 점도 다시 켠다.</summary>
+    /// <summary>
+    /// 설정 창을 열 때 보여 줄 등장 연출의 스킨: 아직 없는 새 스킨(NEW) 중 연출이 있고 아직 안 본 것, 도감 순서로 하나.
+    /// NEW 규칙을 그대로 따르므로 처음 설치한 사람에게는 나오지 않고, 7일이 지나거나 그 스킨을 뽑으면 더 나오지 않는다.
+    /// </summary>
+    public RunnerSkin? PendingReveal(Func<RunnerSkin, bool> hasReveal)
+    {
+        foreach (var info in RewardCatalog.AvailableSkins)
+        {
+            var skin = info.Skin;
+            if (hasReveal(skin) && IsNewSkin(skin) && !OwnsSkin(skin) && !RevealShown(skin)) return skin;
+        }
+        return null;
+    }
+
+    private bool RevealShown(RunnerSkin skin) =>
+        RunnerSkins.ToId(skin) is { } id && Current.RevealsShown.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    public void MarkRevealShown(RunnerSkin skin)
+    {
+        if (RevealShown(skin) || RunnerSkins.ToId(skin) is not { } id) return;
+        Current.RevealsShown.Add(id);
+        Save();
+    }
+
+    /// <summary>개발용: 아직 없는 스킨을 모두 방금 나온 새 스킨으로 만들고, 탭 빨간 점과 등장 연출도 다시 켠다.</summary>
     public void DevResetNewSkins()
     {
         var seen = Current.SkinsFirstSeen ??= new(StringComparer.OrdinalIgnoreCase);
         foreach (var info in RewardCatalog.AvailableSkins.Where(s => !OwnsSkin(s.Skin)))
             if (RunnerSkins.ToId(info.Skin) is { } id) seen[id] = DateTime.UtcNow;
         Current.GachaTabOpenedAt = null;
+        Current.RevealsShown.Clear();
         Save();
     }
 
@@ -367,6 +395,7 @@ public sealed class RewardStore
         inv.CustomColors ??= new();
         inv.Runners ??= new();
         inv.Skins ??= new();
+        inv.RevealsShown ??= new();
         if (inv.SkinsFirstSeen is not null)
             inv.SkinsFirstSeen = new(inv.SkinsFirstSeen, StringComparer.OrdinalIgnoreCase);
         inv.CustomColors = inv.CustomColors

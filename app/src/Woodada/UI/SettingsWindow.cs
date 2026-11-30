@@ -42,6 +42,9 @@ internal sealed class SettingsWindow : Window
     private readonly WalletHeader _header = new();
     private readonly Dictionary<Page, (NavPill Pill, Control View)> _pages = new();
     private readonly Panel _content = new();
+    /// <summary>창 내용 전체. 새 스킨 등장 연출(SkinReveal)을 그 위에 덮는다.</summary>
+    private readonly Panel _shell = new();
+    private SkinReveal? _reveal;
     private Page _page = Page.Cats;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
     // 옷장의 출시 예정 칸에 마우스를 올렸을 때 제자리 달리기를 보여 주는 타이머.
@@ -170,7 +173,11 @@ internal sealed class SettingsWindow : Window
         RefreshWallet();
         ShowPage(Page.Cats);
         // 크기는 창이 뜬 뒤에야 제대로 잴 수 있다(뜨기 전에는 글꼴·템플릿이 덜 붙어 작게 나온다).
-        Opened += (_, _) => FitHeightToPages();
+        Opened += (_, _) =>
+        {
+            FitHeightToPages();
+            MaybeShowReveal();
+        };
 
         // 표시 여부를 다른 곳에서 바꿔도 열려 있는 설정 창이 따라가게 한다.
         _store.Changed += OnStoreChanged;
@@ -241,6 +248,31 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>
+    /// 새 스킨이 나온 뒤 창을 처음 열면 그 스킨의 등장 연출을 창 전체에 덮어 한 번 보여 준다.
+    /// 어느 스킨에 연출이 있는지는 SkinReveals, 언제 보여 줄지는 RewardStore.PendingReveal(NEW 규칙)이 정한다.
+    /// 버튼이 나오기 시작하면 본 것으로 적는다. 그 전에 창을 닫으면 다음에 열 때 다시 나온다.
+    /// </summary>
+    private void MaybeShowReveal()
+    {
+        if (_rewards.PendingReveal(SkinReveals.Has) is { } skin) ShowReveal(skin, remember: true);
+    }
+
+    private void ShowReveal(RunnerSkin skin, bool remember)
+    {
+        if (_reveal is not null || SkinReveals.Create(skin) is not { } reveal) return;
+        reveal.Fish = _rewards.Fish;
+        if (remember) reveal.CtaShown += () => _rewards.MarkRevealShown(skin);
+        reveal.GoToGacha += () => ShowPage(Page.Gacha);
+        reveal.Gone += () =>
+        {
+            _shell.Children.Remove(reveal);
+            _reveal = null;
+        };
+        _reveal = reveal;
+        _shell.Children.Add(reveal);
+    }
+
+    /// <summary>
     /// 냥뽑기 탭의 빨간 점: 아직 없는 새 스킨이 생긴 뒤로 탭을 열지 않았으면 켠다.
     /// 공지 탭의 빨간 점: 아직 읽지 않은 공지가 있으면 켠다.
     /// </summary>
@@ -271,7 +303,8 @@ internal sealed class SettingsWindow : Window
     private void BuildLayout()
     {
         var root = new Grid { RowDefinitions = new RowDefinitions("72,Auto,*,Auto") };
-        Content = root;
+        _shell.Children.Add(root);
+        Content = _shell;
 
         root.Children.Add(_header);
         _header.HelpRequested += (_, _) => ShowFishHelp();
@@ -950,9 +983,16 @@ internal sealed class SettingsWindow : Window
             RefreshSkinTiles();
         };
 
+        // 새 스킨 등장 연출을 바로 다시 본다(본 것으로 적지 않는다). 연출이 있는 첫 스킨.
+        var reveal = new GameButton(Loc.T("등장 연출", "Reveal"));
+        reveal.Click += (_, _) =>
+        {
+            if (SkinReveals.All.FirstOrDefault() is var skin && skin != RunnerSkin.None) ShowReveal(skin, remember: false);
+        };
+
         var title = Label(Loc.T("개발용", "Dev"), GameArt.FontBody, Color.FromRgb(0x8A, 0x64, 0x10), FontWeight.Bold);
         var pickLabel = Label(Loc.T("결과", "Result"), GameArt.FontBody, GameArt.Text);
-        foreach (var c in new Control[] { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew })
+        foreach (var c in new Control[] { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew, reveal })
         {
             c.VerticalAlignment = VerticalAlignment.Center;
             c.Margin = new Thickness(0, 2, 12, 2);
@@ -966,7 +1006,7 @@ internal sealed class SettingsWindow : Window
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 4),
             Margin = new Thickness(0, 10, 0, 0),
-            Child = new WrapPanel { Children = { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew } },
+            Child = new WrapPanel { Children = { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew, reveal } },
         };
     }
 

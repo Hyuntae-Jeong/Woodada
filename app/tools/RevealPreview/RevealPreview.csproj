@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    새 스킨 등장 연출 미리보기 앱. 앱(src/Woodada)을 참조해 스킨 그리는 코드를 그대로 쓴다.
+    실행: app 폴더에서 dotnet run (project 옵션으로 tools/RevealPreview)
+    장면 캡처: 실행 인자에 shot 옵션과 폴더를 주면 후보마다 몇 장면을 PNG로 남긴다(Program.cs Shots).
+    이 폴더는 스페셜 스킨 디자인으로 MIT License 적용 대상이 아니다. 조건은 src/Woodada/Sprites/Skins/LICENSE.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AvaloniaVersion>11.3.22</AvaloniaVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Woodada\Woodada.csproj" />
+  </ItemGroup>
+
+</Project>
