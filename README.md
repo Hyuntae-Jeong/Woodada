@@ -45,6 +45,7 @@ On an Intel Mac? Grab [this one](https://github.com/Hyuntae-Jeong/Woodada/releas
 | | Cat | What it looks like |
 |:-:|---|---|
 | ★★ | **Ghost Cat** | Floats along with a see-through body |
+| ★★ | **Neon Cat** | Its outline glows like a neon sign and flickers now and then. The busier it gets, the brighter it glows |
 | ★★★ | **Flash Cat** | Leaves afterimages and sparks behind. The faster it runs, the longer the trail |
 | ★★★ | **Yarn Cat** | Kicks a ball of yarn as it runs. Two cats wearing it pass one ball back and forth |
 | ★★★ | **Sticker Cat** | Runs as a sticker and decorates its trail with stickers. The busier it gets, the more it sticks |
@@ -126,7 +127,7 @@ If the Dock is hidden or on the side of the screen, the cats run along the botto
 
 The cat sprites come from [RunCat365](https://github.com/runcat-dev/RunCat365) (runcat-dev, Apache License 2.0).
 The dachshund and rabbit were hand-drawn to match the cat's style.
-The special gacha skins (Flash, Ghost, Glitch, Yarn, Sticker, Ice, Kittens) are original effects designed on top of these cat sprites.
+The special gacha skins (Flash, Ghost, Glitch, Yarn, Sticker, Ice, Kittens, Neon, Portal) are original effects designed on top of these cat sprites.
 
 ## 📄 License
 

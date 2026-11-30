@@ -893,6 +893,88 @@
     ctx.drawImage(f.c, x - pad, y - pad, f.c.width / dpr, f.c.height / dpr);
   }
 
+  // 네온 (Sprites/Skins/NeonSkin.cs): 몸 테두리를 따라 네온관이 빛나고(안쪽에 하얀 심), 몸 안은 고른 색이 어둡게 살짝 비친다.
+  // 관 둘레로 빛이 번지고, 가끔 접촉 불량 난 간판처럼 깜빡인다. 사용률이 높을수록 더 환하고(40%에서 가장) 더 자주 깜빡인다.
+  // 값과 공식은 앱과 같다. 앱 작업표시줄 고양이는 관 두께가 1단위라, 크게 그리는 카드에서는 키 30px마다 1단위로 관과 번짐을 키운다.
+  const NEON = {
+    core: 0.80, fill: 0.10, dimEye: 0.35, glow: 5.0, glowOpacity: 0.80, minStrength: 0.40, fullUsage: 40,
+    buzz: 0.06, rateIdle: 0.08, rateFull: 0.2,
+    body: '#1E1E22', tube: '#3EF0FF', // 앱 뽑기 무대·도감처럼 까망 고양이에 청록 네온
+  };
+  const neonStrength = u => NEON.minStrength + (1 - NEON.minStrength) * clamp(u / NEON.fullUsage, 0, 1);
+  const neonRate = u => NEON.rateIdle + (NEON.rateFull - NEON.rateIdle) * clamp(u / 100, 0, 1);
+  const neonRand = (a, b) => a + Math.random() * (b - a);
+  function neonTint(src, color) {
+    const c = mk(src.width, src.height), x = c.getContext('2d');
+    x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  // 프레임마다 앱과 같은 네 층(발광 · 바탕 · 관 · 심)을 만들어 둔다. 밝기는 층마다 불투명도로만 바꾼다.
+  function neonFrames(masks, devH) {
+    const unit = Math.max(1, Math.round(devH / 30)), blur = NEON.glow * unit, pad = Math.ceil(blur * 2.5) + unit + 2;
+    const core = mix(NEON.tube, '#FFFFFF', 0.7), dim = mix(NEON.tube, '#555560', 0.72), fill = mix(NEON.body, '#000000', 0.45);
+    const disk = [];
+    for (let dy = -unit; dy <= unit; dy++) for (let dx = -unit; dx <= unit; dx++) if (dx * dx + dy * dy <= unit * unit + unit * 0.5) disk.push([dx, dy]);
+    return masks.map(m => {
+      const sil = paint(m.sil, '#FFFFFF', devH), W = sil.width + pad * 2, H = sil.height + pad * 2;
+      const layer = () => { const c = mk(W, H); return [c, c.getContext('2d')]; };
+      const [body, bx] = layer(); bx.drawImage(sil, pad, pad);
+      const [eye, ex] = layer(); ex.drawImage(paint(m.eye, '#FFFFFF', devH), pad, pad);
+      // 관: 몸에서 안쪽으로 1단위 깎은 몸을 뺀 테두리
+      const [inner, ix] = layer(); ix.drawImage(body, 0, 0); ix.globalCompositeOperation = 'destination-in';
+      for (const [dx, dy] of disk) ix.drawImage(body, dx, dy);
+      const [ring, rx] = layer(); rx.drawImage(body, 0, 0); rx.globalCompositeOperation = 'destination-out'; rx.drawImage(inner, 0, 0);
+      const tube = neonTint(ring, NEON.tube), eyeLit = neonTint(eye, core);
+      // 발광: 넓게 번진 빛 + 좁게 번진 빛. 가는 관을 흐리면 빛이 흩어지니 여러 번 겹친다(앱은 같은 이유로 세기를 곱한다).
+      const [glow, gx] = layer();
+      gx.filter = `blur(${blur}px)`; for (let i = 0; i < 3; i++) gx.drawImage(tube, 0, 0);
+      gx.filter = `blur(${Math.max(0.5, blur * 0.35)}px)`; for (let i = 0; i < 2; i++) gx.drawImage(tube, 0, 0);
+      // 바탕: 어둡게 비친 몸 + 꺼진 유리관 + 희미한 눈. 늘 그대로 찍는다.
+      const [base, sx] = layer();
+      sx.globalAlpha = NEON.fill; sx.drawImage(neonTint(body, fill), 0, 0);
+      sx.globalAlpha = 1; sx.drawImage(neonTint(ring, dim), 0, 0);
+      sx.globalAlpha = NEON.dimEye; sx.drawImage(eyeLit, 0, 0);
+      // 켜진 관 + 켜진 눈
+      const [lit, lx] = layer(); lx.drawImage(tube, 0, 0); lx.drawImage(eyeLit, 0, 0);
+      return { glow, base, tube: lit, core: neonTint(ring, core), pad };
+    });
+  }
+  // 깜빡임(앱 NeonSkin.Advance·StartFlicker). 깜빡임 한 번은 꺼졌다 켜졌다 하는 단계 몇 개이고 끝은 늘 켜짐이다.
+  // 멈췄다가 다시 그리면(dt 0) 앱이 새로 입었을 때처럼 꺼진 채 잠깐 있다가 몇 번 더듬고 켜진다.
+  function makeNeon() {
+    const s = { t: 0, steps: [], lit: 1 };
+    const start = boot => {
+      let at = s.t;
+      s.steps = [];
+      if (boot) { at += neonRand(0.25, 0.4); s.steps.push([at, 0]); }
+      const n = boot ? 5 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < n; i++) {
+        const off = i % 2 === 0;
+        at += off ? neonRand(0.03, 0.09) : neonRand(0.04, 0.16);
+        s.steps.push([at, off ? neonRand(0, 0.25) : neonRand(0.6, 1)]);
+      }
+    };
+    s.step = (dt, u) => {
+      if (reduceMotion) { s.lit = 1; return; }
+      if (dt === 0 && !s.steps.length) start(true);
+      s.t += dt;
+      while (s.steps.length && s.t >= s.steps[0][0]) s.steps.shift();
+      if (!s.steps.length && Math.random() < neonRate(u) * dt) start(false);
+      s.lit = (s.steps.length ? s.steps[0][1] : 1) * (1 - NEON.buzz * Math.random());
+    };
+    return s;
+  }
+  // 네온 한 프레임. x, y: 몸 왼쪽 위(CSS 픽셀), lit: 켜진 정도(0~1).
+  function drawNeon(ctx, f, x, y, dpr, dir, u, lit) {
+    const pad = f.pad / dpr, W = f.base.width / dpr, H = f.base.height / dpr, k = neonStrength(u);
+    const put = (img, a) => { if (a <= 0.004) return; ctx.globalAlpha = Math.min(1, a); drawFlipped(ctx, img, x - pad, y - pad, W, H, dir); };
+    put(f.glow, NEON.glowOpacity * k * lit);
+    put(f.base, 1);
+    put(f.tube, lit);
+    put(f.core, lit * NEON.core * (0.6 + 0.4 * k));
+    ctx.globalAlpha = 1;
+  }
+
   function skinScene(canvas, masks) {
     const kind = canvas.dataset.skin;
     const runner = new Runner(30, 1);
@@ -903,6 +985,8 @@
     const yarn = kind === 'yarn' ? makeYarn() : null, yarnCat = {}, yarnBody = '#ECE7DF', yarnTint = yarnColor([yarnBody]);
     const daku = kind === 'daku' ? makeDaku() : null;
     let dakuF = null, dakuH = 0;
+    const neon = kind === 'neon' ? makeNeon() : null;
+    let neonF = null, neonH = 0;
 
     function glitchShape(w, h) {
       const bands = [];
@@ -929,6 +1013,16 @@
         const lift = catH * (0.25 + 0.10 * Math.sin(t * 2 * Math.PI / 1.7));
         const pad = g.pad / dpr;
         drawFlipped(ctx, g.c, runner.x - pad, base - catH + 2 - lift - pad, g.c.width / dpr, g.c.height / dpr, runner.dir);
+      }
+
+      if (kind === 'neon') {
+        // 속도가 천천히 오르내려서 한가할 땐 은은하다가 바쁠 땐 환해지는 걸 보여 준다
+        const p = 0.05 + 0.75 * (0.5 + 0.5 * Math.sin(t * 0.5 - 1.6));
+        const v = speedFor(p) * 1.15, y = base - catH + 2;
+        if (!reduceMotion) runner.step(dt, v, 8, w - catW - 8);
+        if (!neonF || neonH !== devH) { neonF = neonFrames(masks, devH); neonH = devH; }
+        neon.step(dt, p * 100);
+        drawNeon(ctx, neonF[Math.floor(runner.frame)], runner.x, y, dpr, runner.dir, p * 100, neon.lit);
       }
 
       if (kind === 'flash') {

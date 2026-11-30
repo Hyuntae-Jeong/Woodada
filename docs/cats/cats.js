@@ -787,6 +787,94 @@
     ctx.drawImage(f.c, x - pad, y - pad, f.c.width / dpr, f.c.height / dpr);
   }
 
+  // 네온 (Sprites/Skins/NeonSkin.cs): 몸 테두리를 따라 네온관이 빛나고(안쪽에 하얀 심), 몸 안은 고른 색이 어둡게 살짝 비친다.
+  // 관 둘레로 빛이 번지고, 가끔 접촉 불량 난 간판처럼 깜빡인다. 사용률이 높을수록 더 환하고(40%에서 가장) 더 자주 깜빡인다.
+  // 값과 공식은 앱과 같다. 앱 작업표시줄 고양이는 관 두께가 1단위라, 크게 그리는 무대에서는 키 30px마다 1단위로 관과 번짐을 키운다.
+  const NEON = {
+    core: 0.80, fill: 0.10, dimEye: 0.35, glow: 5.0, glowOpacity: 0.80, minStrength: 0.40, fullUsage: 40,
+    buzz: 0.06, rateIdle: 0.08, rateFull: 0.2,
+    body: '#1E1E22', tube: '#3EF0FF', // 앱 뽑기 무대·도감처럼 까망 고양이에 청록 네온
+  };
+  const NEON_LIVE = { lit: 1 }; // 무대 고양이가 지금 켜진 정도(능력치용)
+  const neonStrength = u => NEON.minStrength + (1 - NEON.minStrength) * clamp(u / NEON.fullUsage, 0, 1);
+  const neonRate = u => NEON.rateIdle + (NEON.rateFull - NEON.rateIdle) * clamp(u / 100, 0, 1);
+  const neonRand = (a, b) => a + Math.random() * (b - a);
+  function neonTint(src, color) {
+    const c = mk(src.width, src.height), x = c.getContext('2d');
+    x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  // 프레임마다 앱과 같은 네 층(발광 · 바탕 · 관 · 심)을 만들어 둔다. 밝기는 층마다 불투명도로만 바꾼다.
+  function neonFrames(masks, devH) {
+    const unit = Math.max(1, Math.round(devH / 30)), blur = NEON.glow * unit, pad = Math.ceil(blur * 2.5) + unit + 2;
+    const core = mix(NEON.tube, '#FFFFFF', 0.7), dim = mix(NEON.tube, '#555560', 0.72), fill = mix(NEON.body, '#000000', 0.45);
+    const disk = [];
+    for (let dy = -unit; dy <= unit; dy++) for (let dx = -unit; dx <= unit; dx++) if (dx * dx + dy * dy <= unit * unit + unit * 0.5) disk.push([dx, dy]);
+    return masks.map(m => {
+      const sil = paint(m.sil, '#FFFFFF', devH), W = sil.width + pad * 2, H = sil.height + pad * 2;
+      const layer = () => { const c = mk(W, H); return [c, c.getContext('2d')]; };
+      const [body, bx] = layer(); bx.drawImage(sil, pad, pad);
+      const [eye, ex] = layer(); ex.drawImage(paint(m.eye, '#FFFFFF', devH), pad, pad);
+      // 관: 몸에서 안쪽으로 1단위 깎은 몸을 뺀 테두리
+      const [inner, ix] = layer(); ix.drawImage(body, 0, 0); ix.globalCompositeOperation = 'destination-in';
+      for (const [dx, dy] of disk) ix.drawImage(body, dx, dy);
+      const [ring, rx] = layer(); rx.drawImage(body, 0, 0); rx.globalCompositeOperation = 'destination-out'; rx.drawImage(inner, 0, 0);
+      const tube = neonTint(ring, NEON.tube), eyeLit = neonTint(eye, core);
+      // 발광: 넓게 번진 빛 + 좁게 번진 빛. 가는 관을 흐리면 빛이 흩어지니 여러 번 겹친다(앱은 같은 이유로 세기를 곱한다).
+      const [glow, gx] = layer();
+      gx.filter = `blur(${blur}px)`; for (let i = 0; i < 3; i++) gx.drawImage(tube, 0, 0);
+      gx.filter = `blur(${Math.max(0.5, blur * 0.35)}px)`; for (let i = 0; i < 2; i++) gx.drawImage(tube, 0, 0);
+      // 바탕: 어둡게 비친 몸 + 꺼진 유리관 + 희미한 눈. 늘 그대로 찍는다.
+      const [base, sx] = layer();
+      sx.globalAlpha = NEON.fill; sx.drawImage(neonTint(body, fill), 0, 0);
+      sx.globalAlpha = 1; sx.drawImage(neonTint(ring, dim), 0, 0);
+      sx.globalAlpha = NEON.dimEye; sx.drawImage(eyeLit, 0, 0);
+      // 켜진 관 + 켜진 눈
+      const [lit, lx] = layer(); lx.drawImage(tube, 0, 0); lx.drawImage(eyeLit, 0, 0);
+      return { glow, base, tube: lit, core: neonTint(ring, core), pad };
+    });
+  }
+  // 깜빡임(앱 NeonSkin.Advance·StartFlicker). 깜빡임 한 번은 꺼졌다 켜졌다 하는 단계 몇 개이고 끝은 늘 켜짐이다.
+  // 멈췄다가 다시 그리면(dt 0) 앱이 새로 입었을 때처럼 꺼진 채 잠깐 있다가 몇 번 더듬고 켜진다.
+  function makeNeon() {
+    const s = { t: 0, steps: [], lit: 1 };
+    const start = boot => {
+      let at = s.t;
+      s.steps = [];
+      if (boot) { at += neonRand(0.25, 0.4); s.steps.push([at, 0]); }
+      const n = boot ? 5 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < n; i++) {
+        const off = i % 2 === 0;
+        at += off ? neonRand(0.03, 0.09) : neonRand(0.04, 0.16);
+        s.steps.push([at, off ? neonRand(0, 0.25) : neonRand(0.6, 1)]);
+      }
+    };
+    s.step = (dt, u) => {
+      if (reduceMotion) { s.lit = 1; return; }
+      if (dt === 0 && !s.steps.length) start(true);
+      s.t += dt;
+      while (s.steps.length && s.t >= s.steps[0][0]) s.steps.shift();
+      if (!s.steps.length && Math.random() < neonRate(u) * dt) start(false);
+      s.lit = (s.steps.length ? s.steps[0][1] : 1) * (1 - NEON.buzz * Math.random());
+    };
+    return s;
+  }
+  // 네온 한 프레임. x, y: 몸 왼쪽 위(CSS 픽셀), lit: 켜진 정도(0~1).
+  function drawNeon(ctx, f, x, y, dpr, dir, u, lit) {
+    const pad = f.pad / dpr, W = f.base.width / dpr, H = f.base.height / dpr, k = neonStrength(u);
+    const put = (img, a) => { if (a <= 0.004) return; ctx.globalAlpha = Math.min(1, a); drawFlipped(ctx, img, x - pad, y - pad, W, H, dir); };
+    put(f.glow, NEON.glowOpacity * k * lit);
+    put(f.base, 1);
+    put(f.tube, lit);
+    put(f.core, lit * NEON.core * (0.6 + 0.4 * k));
+    ctx.globalAlpha = 1;
+  }
+  // 멈춘 한 장(공유 이미지·썸네일): 환하게 켜진 순간
+  function drawNeonStill(ctx, masks, x, y, devH, dpr, u) {
+    if (!NEON.still || NEON.stillH !== devH) { NEON.still = neonFrames(masks, devH); NEON.stillH = devH; }
+    drawNeon(ctx, NEON.still[1], x, y, dpr, 1, u, 1);
+  }
+
   const SKINS = {
     ghost: {
       make(masks) {
@@ -805,6 +893,30 @@
           float: [lift / (GHOST.float + GHOST.bob), '×' + lift.toFixed(2)],
           sheer: [1 - GHOST.bodyOpacity, pct(1 - GHOST.bodyOpacity)],
           glow: [GHOST.glowOpacity, pct(GHOST.glowOpacity)],
+        };
+      },
+    },
+
+    neon: {
+      make(masks) {
+        const sign = makeNeon();
+        let frames = null, fh = 0;
+        return (ctx, g) => {
+          const { u, runner, devH, y, dpr, dt } = g;
+          if (!frames || fh !== devH) { frames = neonFrames(masks, devH); fh = devH; }
+          sign.step(dt, u);
+          NEON_LIVE.lit = sign.lit;
+          drawNeon(ctx, frames[Math.floor(runner.frame)], runner.x, y, dpr, runner.dir, u, sign.lit);
+        };
+      },
+      // 깜빡이는 간격은 앱 작업표시줄 값(사용률 0%에서 12.5초, 100%에서 5초에 한 번쯤)으로 센다. 지직은 지금 꺼진 정도.
+      stats: u => {
+        const k = neonStrength(u), rate = neonRate(u), off = clamp(1 - NEON_LIVE.lit, 0, 1);
+        return {
+          spd: [spd(u), pct(spd(u))],
+          glow: [k, pct(k)],
+          blink: [rate / NEON.rateFull, (1 / rate).toFixed(1) + 's'],
+          buzz: [off, pct(off)],
         };
       },
     },
@@ -967,6 +1079,7 @@
   // x: 몸 왼쪽, base: 발이 닿는 높이, catH: 키(CSS 픽셀), 오른쪽을 보고 달린다.
   const POSTER = {
     ghost: { u: 50, t: 0.2 },
+    neon: { u: 70 }, // 가장 환하게 켜진 순간
     flash: { u: 48 }, // 불꽃이 가장 세지만 아직 달아오르기 전(하얀 몸이 잘 보인다)
     yarn: { u: 75 }, // 세게 차서 털실이 막 떠오른 순간
     daku: { u: 60 }, // 지나온 자리에 큰 스티커 셋과 작은 스티커 셋
@@ -993,6 +1106,7 @@
     if (kind === 'glitch') drawGlitch(ctx, masks, p.shape, g);
     else if (kind === 'yarn') drawYarnStill(ctx, masks, x, y, catW, catH, devH, dpr, yarnPower(p.u));
     else if (kind === 'daku') drawDakuStill(ctx, masks, x, y, catW, catH, devH, dpr, count); // count: 붙인 스티커 수(도감 그림은 자리가 좁다)
+    else if (kind === 'neon') drawNeonStill(ctx, masks, x, y, devH, dpr, p.u);
     else SKINS[kind].make(masks)(ctx, g);
   }
 
@@ -1011,6 +1125,8 @@
       ctx.shadowColor = 'rgba(221,235,255,.9)'; ctx.shadowBlur = catH * 0.3; ctx.globalAlpha = 0.6;
       ctx.drawImage(catFrame(masks, 1, GHOST.body, devH), x, y, catW, catH);
       ctx.restore();
+    } else if (kind === 'neon') {
+      drawNeonStill(ctx, masks, x, y, devH, dpr, 60);
     } else if (kind === 'flash') {
       for (let i = 3; i >= 1; i--) {
         ctx.globalAlpha = 0.5 * (1 - (i - 1) / 3);

@@ -3,7 +3,7 @@
 
     python app/tools/cat_og.py
 
-- docs/assets/og/cats.png      도감 첫 화면 (세 마리)
+- docs/assets/og/cats.png      도감 첫 화면 (공개한 고양이 모두)
 - docs/assets/og/<id>.png      고양이마다 한 장
 
 글(이름·등급·한마디)은 cat_pages.py의 CATS에서 가져오고, 고양이와 무대는 docs/cats/cats.js의
@@ -44,6 +44,7 @@ BROWSERS = [
 # 이름 글자 색(위→아래). docs/cats/cats.css의 --name-a~d와 같다.
 NAME_COLORS = {
     "ghost": ("#ffffff", "#e4f1ff", "#8ec5ff", "#4f8fe0"),
+    "neon": ("#ffffff", "#d6fcff", "#3ef0ff", "#12a3c4"),
     "flash": ("#fff6c2", "#ffd319", "#ff8a1f", "#ff3e3e"),
     "yarn": ("#fff2f4", "#ffc2cb", "#ff6b7a", "#d9434f"),
     "daku": ("#ffffff", "#ffe0f1", "#ffb0da", "#d6589e"),
@@ -114,14 +115,15 @@ def page_for(key: str) -> str:
     c1, c2, c3, c4 = NAME_COLORS[key]
     if key == "all":
         name, ko, tier, quote, size = "All Cats", "고양이 도감", "", "", 150
-        # 다섯 마리를 수평선 위에 나란히. 유령은 떠 있고, 플래시 꼬리는 왼쪽으로, 털실은 오른쪽 앞으로,
-        # 다꾸냥 스티커는 왼쪽 뒤로 나온다(자리가 좁아 스티커는 두 장만).
+        # 여섯 마리를 수평선 위에 나란히(다 들어가게 키를 92로 줄였다). 유령은 떠 있고, 플래시 꼬리는 왼쪽으로,
+        # 털실은 오른쪽 앞으로, 다꾸냥 스티커는 왼쪽 뒤로 나온다(자리가 좁아 스티커는 두 장만).
         draw = "\n    ".join([
-            "window.WoodadaCats.drawPoster(ctx, 'ghost', masks, { x: 90, base, catH: 108 });",
-            "window.WoodadaCats.drawPoster(ctx, 'flash', masks, { x: 300, base, catH: 108 });",
-            "window.WoodadaCats.drawPoster(ctx, 'yarn', masks, { x: 465, base, catH: 108 });",
-            "window.WoodadaCats.drawPoster(ctx, 'daku', masks, { x: 840, base, catH: 108, count: 2 });",
-            "window.WoodadaCats.drawPoster(ctx, 'glitch', masks, { x: 1005, base, catH: 108 });",
+            "window.WoodadaCats.drawPoster(ctx, 'ghost', masks, { x: 55, base, catH: 92 });",
+            "window.WoodadaCats.drawPoster(ctx, 'neon', masks, { x: 215, base, catH: 92 });",
+            "window.WoodadaCats.drawPoster(ctx, 'flash', masks, { x: 420, base, catH: 92 });",
+            "window.WoodadaCats.drawPoster(ctx, 'yarn', masks, { x: 575, base, catH: 92 });",
+            "window.WoodadaCats.drawPoster(ctx, 'daku', masks, { x: 890, base, catH: 92, count: 2 });",
+            "window.WoodadaCats.drawPoster(ctx, 'glitch', masks, { x: 1030, base, catH: 92 });",
         ])
     else:
         c = next(c for c in CATS if c["id"] == key)

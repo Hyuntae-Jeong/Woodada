@@ -66,6 +66,34 @@ CATS = [
         "dislikes": ("Light mode, bright lights", "라이트 모드, 형광등"),
     },
     {
+        "id": "neon",
+        "name": ("Neon Cat", "네온냥"),
+        "stars": 2,
+        "quote": ("Open 24/7. Mostly.", "24시간 영업 중… 아마도."),
+        "intro": (
+            "Its outline glows like a neon sign. Now and then it flickers; the busier it gets, the brighter and more often.",
+            "몸 테두리가 네온사인처럼 빛나요. 가끔 간판처럼 깜빡이는데, 사용률이 높을수록 더 환하고 자주 깜빡여요.",
+        ),
+        "short": ("Its outline glows like a neon sign.", "네온사인처럼 테두리가 빛나요."),
+        "hint": (
+            "The busier your CPU, the brighter it glows (brightest at 40%) and the more often it flickers: "
+            "about once every 12 seconds when idle, every 5 seconds when busy. The tube takes your cat's color.",
+            "CPU가 바쁠수록 더 환하고(40%에서 가장 환해요) 자주 깜빡여요. "
+            "한가하면 12초에 한 번쯤, 바쁘면 5초에 한 번쯤. 네온관은 고른 몸색을 따라가요.",
+        ),
+        "ticks": [40],
+        "stats": [
+            ("spd", "SPD", "속도", 10, False),
+            ("glow", "GLOW", "밝기", 10, False),
+            ("blink", "BLINK", "깜빡임", 10, False),
+            ("buzz", "BUZZ", "지직", 5, True),
+        ],
+        "talent": ("Lighting up the taskbar like a late-night shop sign", "작업표시줄을 밤거리 간판처럼 밝히기"),
+        "habit": ("Stutters on like an old sign when you put it on", "처음 입히면 낡은 간판처럼 더듬더듬 켜져요"),
+        "likes": ("Late-night alleys, rainy windows", "밤 골목, 비 오는 창가"),
+        "dislikes": ("Power outages, loose plugs", "정전, 헐거운 콘센트"),
+    },
+    {
         "id": "flash",
         "name": ("Flash Cat", "플래시냥"),
         "stars": 3,
@@ -414,7 +442,7 @@ def index_page() -> str:
             f'<li><div class="card locked"><canvas data-thumb="unknown" aria-hidden="true"></canvas>'
             f'<div><b>???</b><small>{t("Coming soon!", "곧 만나요!")}</small></div></div></li>')
     desc = "Meet the special cats you can win in Woodada's Cat Gacha."
-    alt = "Ghost Cat, Flash Cat, Yarn Cat, Sticker Cat and Glitch Cat running on a neon arcade stage"
+    alt = "Ghost Cat, Neon Cat, Flash Cat, Yarn Cat, Sticker Cat and Glitch Cat running on a neon arcade stage"
     return f"""{head("Cats — Woodada", "고양이 도감 — Woodada", desc, "cats/", root, "cats", alt)}
 <body data-root="{root}">
 
