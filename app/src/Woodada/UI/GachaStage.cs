@@ -15,6 +15,8 @@ namespace Woodada.UI;
 /// 뽑기 전: "누가 달려올까요?" · 뽑는 중: CPU가 치솟으며 검은 실루엣이 달려와 멈추고, 등급 색으로 빛나다 번쩍 ·
 /// 뽑은 뒤: 그 스킨이 작업표시줄 위에서 제자리 달리기를 한다. 뽑는 중에 누르면 건너뛴다.
 /// 꽝(도망냥): 똑같이 달려와 "?"까지 가지만, 빛이 깜빡깜빡 불발되다 꺼지고 "!" 하고 놀라 반대로 도망간다. 번쩍은 없다.
+/// 다 모았으면(도감 완성) 한 마리씩 주인공이 되어 왼쪽에서 달려와 가운데에서 제자리 달리기를 하고 오른쪽으로 빠진다.
+/// 작업표시줄 아이콘 자리에 스킨 아이콘이 놓이고, 지금 주인공은 켜진 앱처럼 밑줄이 그어진다. 아이콘을 누르면 그 고양이로 넘어간다.
 /// 도망가면서 놀라 생선(돌려주는 생선 10개마다 1마리, 올림)을 떨어뜨리고, 그 생선은 잠시 뒤 왼쪽 위(창 맨 위 생선 띠 쪽)로 날아간다.
 /// 높이 300짜리 시안 좌표로 그리고 실제 높이에 맞춰 줄인다.
 /// </summary>
@@ -35,6 +37,15 @@ internal sealed class GachaStage : Control
     private const double ShowcaseHeight = 92;
     /// <summary>결과 고양이가 달리는 사용률. 효과가 다 보이되 플래시 몸이 달아오르기(50%) 전이다.</summary>
     private const double ShowcaseUsage = 45;
+    /// <summary>도감 완성 화면에서 한 마리의 차례: 0.9초 동안 들어와 3.5초까지 제자리에서 달리고, 4.2초에 오른쪽 밖으로 나간다.</summary>
+    private const double HeroSeconds = 4.2;
+    private const double HeroEnter = 0.9;
+    private const double HeroLeave = 3.5;
+    /// <summary>주인공 높이. 결과 화면(92)보다 조금 작게 해서 플래시 잔상이나 줄줄이 새끼 줄이 무대 안에 더 많이 들어오게 한다.</summary>
+    private const double HeroHeight = 78;
+    /// <summary>작업표시줄 아이콘 한 칸과 칸 사이(시안 좌표).</summary>
+    private const double IconSize = 22, IconGap = 10;
+    private static readonly RunnerPose IconPose = new(1, 0.0, 0.3);
 
     private static readonly IImmutableBrush DeskBrush = new LinearGradientBrush
     {
@@ -42,10 +53,10 @@ internal sealed class GachaStage : Control
         EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
         GradientStops = { new GradientStop(Color.FromRgb(0x1A, 0x25, 0x37), 0), new GradientStop(Color.FromRgb(0x2A, 0x3D, 0x63), 1) },
     }.ToImmutable();
-    private static readonly IImmutableBrush GoldGlow = Glow(Color.FromRgb(0xFF, 0xD6, 0x66), 0.28);
     private static readonly IImmutableBrush BarBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
     private static readonly IImmutableBrush BarLine = new ImmutableSolidColorBrush(Colors.White, 0.08);
     private static readonly IImmutableBrush IconBrush = new ImmutableSolidColorBrush(Colors.White, 0.17);
+    private static readonly IImmutableBrush ActiveIconBrush = new ImmutableSolidColorBrush(Colors.White, 0.14);
     private static readonly IImmutableBrush MeterBack = new ImmutableSolidColorBrush(Colors.Black, 0.35);
     private static readonly IImmutableBrush MeterTrack = new ImmutableSolidColorBrush(Colors.White, 0.15);
     private static readonly IImmutableBrush MeterFill = new ImmutableSolidColorBrush(Color.FromRgb(0x5C, 0x9B, 0xD5));
@@ -53,7 +64,6 @@ internal sealed class GachaStage : Control
     private static readonly IImmutableBrush Black = new ImmutableSolidColorBrush(Colors.Black);
     private static readonly IImmutableBrush White = new ImmutableSolidColorBrush(Colors.White);
     private static readonly IImmutableBrush Dust = new ImmutableSolidColorBrush(Color.FromRgb(200, 210, 225));
-    private static readonly IImmutableBrush GoldBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x66));
     private static readonly Color Shadow = Color.FromRgb(0x0B, 0x0F, 0x16);
 
     /// <summary>결과 고양이 뒤에서 천천히 도는 빛줄기 12개.</summary>
@@ -67,7 +77,12 @@ internal sealed class GachaStage : Control
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly TreadmillRunner _showcase = new();
-    private readonly TreadmillRunner[] _parade = RewardCatalog.AvailableSkins.Select(_ => new TreadmillRunner()).ToArray();
+    private readonly Cursor _hand = new(StandardCursorType.Hand);
+    // 도감 완성 화면의 지금 주인공(AvailableSkins 번호)과 그 차례가 시작된 때.
+    // 차례마다 러너를 새로 만든다. 같은 러너를 쓰면 앞 스킨이 남긴 잔상·스티커·털실이 다음 고양이에게 따라온다.
+    private int _heroIndex;
+    private double _heroStart;
+    private TreadmillRunner _hero = new();
     private readonly List<Particle> _particles = new();
     private Mode _mode = Mode.Idle;
     private RunnerSkin _result;
@@ -129,7 +144,16 @@ internal sealed class GachaStage : Control
         _mode = Mode.Idle;
         _start = Now;
         Cursor = Cursor.Default;
+        SetHero(0);
         InvalidateVisual();
+    }
+
+    /// <summary>도감 완성 화면의 주인공을 바꾼다. 새 주인공은 왼쪽 밖에서부터 달려 들어온다.</summary>
+    private void SetHero(int index)
+    {
+        _heroIndex = index;
+        _heroStart = Now;
+        _hero = new TreadmillRunner();
     }
 
     private void Finish()
@@ -146,6 +170,32 @@ internal sealed class GachaStage : Control
     {
         base.OnPointerReleased(e);
         if (_mode == Mode.Playing) Finish();
+        else if (IconAt(e.GetPosition(this)) is var i and >= 0 && i != _heroIndex) SetHero(i);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_mode != Mode.Idle) return;
+        // 바뀔 때만 넣는다. 움직일 때마다 넣으면 커서가 매번 다시 잡힌다.
+        var want = IconAt(e.GetPosition(this)) >= 0 ? _hand : Cursor.Default;
+        if (!ReferenceEquals(Cursor, want)) Cursor = want;
+    }
+
+    /// <summary>도감 완성 화면에서 이 자리(컨트롤 좌표)에 있는 작업표시줄 스킨 아이콘 번호. 없으면 -1.</summary>
+    private int IconAt(Point p)
+    {
+        if (_mode != Mode.Idle || !Complete || Bounds.Height <= 0) return -1;
+        double s = Bounds.Height / DesignHeight;
+        var q = new Point(p.X / s, p.Y / s);
+        int count = RewardCatalog.AvailableSkins.Count;
+        for (int i = 0; i < count; i++)
+        {
+            // 아이콘 사이 틈과 작업표시줄 위아래까지 눌리게 넓혀 잡는다.
+            var hit = IconRect(_designWidth, count, i).Inflate(new Thickness(IconGap / 2, 11));
+            if (hit.Contains(q)) return i;
+        }
+        return -1;
     }
 
     private void Tick()
@@ -154,6 +204,10 @@ internal sealed class GachaStage : Control
         double dt = Math.Clamp(now - _lastTick, 0, 0.05);
         _lastTick = now;
         if (!IsEffectivelyVisible) return;
+
+        // 가려져 있던 동안의 차례는 몰아서 넘기지 않는다. 다시 보이면 다음 고양이부터 새로 들어온다.
+        if (_mode == Mode.Idle && Complete && now - _heroStart >= HeroSeconds)
+            SetHero((_heroIndex + 1) % Math.Max(1, RewardCatalog.AvailableSkins.Count));
 
         if (_mode == Mode.Playing)
         {
@@ -231,19 +285,81 @@ internal sealed class GachaStage : Control
             TextAt(ctx, "?", 54, Color.FromArgb(46, 255, 255, 255), FontWeight.Bold, width / 2, 208 + 4 * Math.Sin(t * 2));
             return;
         }
-        // 다 모았으면 모든 스킨이 나란히 달린다. 많아지면 간격을 좁혀 무대 안에 넣는다.
-        DrawDesk(ctx, width, null);
-        ctx.DrawEllipse(GoldGlow, null, new Point(width / 2, 230), 220, 220);
-        DrawTwinkles(ctx, width, t, GoldBrush);
-        int count = _parade.Length;
-        double spacing = count > 1 ? Math.Min(90, (width - 120) / (count - 1)) : 0;
-        for (int i = 0; i < count; i++)
+        // 다 모았으면 한 마리씩 주인공이 된다. 나란히 세우면 잔상·새끼 줄처럼 몸 뒤로 뻗는 효과가 옆 고양이와 겹친다.
+        var skins = RewardCatalog.AvailableSkins;
+        if (skins.Count == 0) return;
+        int index = _heroIndex % skins.Count;
+        var info = skins[index];
+        var brushes = BrushesFor(info);
+        double u = Math.Min(Now - _heroStart, HeroSeconds);
+
+        DrawDesk(ctx, width, null, icons: false);
+        using (ctx.PushOpacity(0.35))
+            ctx.FillRectangle(Black, new Rect(0, 0, width, BarTop));
+
+        // 자리를 잡으면 결과 화면처럼 빛이 켜지고, 나가기 시작하면 꺼진다. 글자도 같이.
+        double show = Seg(u, 0.3, HeroEnter) * (1 - Seg(u, HeroLeave, HeroLeave + 0.5));
+        if (show > 0)
         {
-            var skin = RewardCatalog.AvailableSkins[i].Skin;
-            _parade[i].Draw(ctx, width / 2 + (i - (count - 1) / 2.0) * spacing, BarTop, 46, skin, RewardCatalog.ShowcaseColor(skin), 35, scaling);
+            using (ctx.PushOpacity(show))
+            {
+                ctx.DrawEllipse(brushes.Glow, null, new Point(width / 2, 230), 170, 170);
+                using (ctx.PushTransform(Matrix.CreateRotation(t * 0.25) * Matrix.CreateTranslation(width / 2, 230)))
+                    ctx.DrawGeometry(brushes.Ray, null, Rays);
+                DrawTwinkles(ctx, width, t, brushes.Accent);
+            }
         }
-        TextAt(ctx, Loc.T("도감 완성!", "Collection complete!"), 24, Colors.White, FontWeight.Bold, width / 2, 54);
-        TextAt(ctx, Loc.T("새 스킨이 나오면 뽑기가 다시 열려요", "The gacha reopens when a new skin comes out"), 13, Color.FromArgb(166, 255, 255, 255), FontWeight.Medium, width / 2, 84);
+        // 아이콘은 빛 위에 그려야 빛줄기에 묻히지 않는다.
+        DrawSkinIcons(ctx, width, index, scaling);
+
+        // 왼쪽 밖에서 달려와 가운데에서 서서히 멈추고, 차례가 끝나면 점점 빨라지며 오른쪽 밖으로.
+        // 나가는 거리를 넉넉히 잡아 몸 뒤로 끌리는 새끼 줄·잔상까지 무대를 벗어난 뒤 다음 차례가 된다.
+        double x = u < HeroEnter ? Lerp(-120, width / 2, Out(u / HeroEnter))
+            : u < HeroLeave ? width / 2
+            : width / 2 + Math.Pow(Seg(u, HeroLeave, HeroSeconds), 2) * (width / 2 + 480);
+        _hero.Draw(ctx, x, BarTop, HeroHeight, info.Skin, RewardCatalog.ShowcaseColor(info.Skin), ShowcaseUsage, scaling);
+
+        if (show > 0)
+        {
+            using (ctx.PushOpacity(show))
+            {
+                TextAt(ctx, new string('★', info.Stars) + new string('☆', 4 - info.Stars), 15, info.Accent, FontWeight.Bold, width / 2, 30);
+                TextAt(ctx, info.Name, 24, Colors.White, FontWeight.Bold, width / 2, 58 - 6 * (1 - show));
+                TextAt(ctx, Loc.T($"도감 완성 · {index + 1} / {skins.Count}", $"Collection complete · {index + 1} / {skins.Count}"),
+                    12, Color.FromArgb(179, 255, 255, 255), FontWeight.Medium, width / 2, 84);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 도감 완성 화면의 작업표시줄: 회색 아이콘 대신 스킨마다 등급 색 실루엣을 놓는다.
+    /// 지금 주인공은 켜진 앱처럼 바탕이 밝고 아래에 밑줄이 있다.
+    /// </summary>
+    private void DrawSkinIcons(DrawingContext ctx, double width, int active, double scaling)
+    {
+        var skins = RewardCatalog.AvailableSkins;
+        var sprite = SpriteRegistry.Get("cat");
+        var size = sprite.Measure(14);
+        for (int i = 0; i < skins.Count; i++)
+        {
+            var info = skins[i];
+            var rect = IconRect(width, skins.Count, i);
+            bool on = i == active;
+            if (on)
+            {
+                ctx.DrawRectangle(ActiveIconBrush, null, rect.Inflate(3), 5, 5);
+                ctx.DrawRectangle(BrushesFor(info).Accent, null, new Rect(rect.Center.X - 7, rect.Bottom + 5, 14, 3), 1.5, 1.5);
+            }
+            var box = new Rect(rect.Center.X - size.Width / 2, rect.Center.Y - size.Height / 2, size.Width, size.Height);
+            sprite.DrawSilhouette(ctx, box, IconPose, info.Accent, on ? 1 : 0.5, scaling);
+        }
+    }
+
+    /// <summary>작업표시줄 가운데에 count개를 나란히 놓을 때 i번째 아이콘 자리(시안 좌표).</summary>
+    private static Rect IconRect(double width, int count, int i)
+    {
+        double start = width / 2 - (count * IconSize + (count - 1) * IconGap) / 2;
+        return new Rect(start + i * (IconSize + IconGap), BarTop + 11, IconSize, IconSize);
     }
 
     private void DrawPlaying(DrawingContext ctx, double width, double t, double scaling)
@@ -466,17 +582,15 @@ internal sealed class GachaStage : Control
                 ctx.FillRectangle(White, new Rect(0, 0, width, DesignHeight));
     }
 
-    /// <summary>바탕화면 + 작업표시줄. cpu가 있으면 왼쪽 위에 CPU 막대를 띄운다.</summary>
-    private void DrawDesk(DrawingContext ctx, double width, double? cpu)
+    /// <summary>바탕화면 + 작업표시줄. cpu가 있으면 왼쪽 위에 CPU 막대를 띄운다. icons가 false면 회색 앱 아이콘을 빼고 그린다.</summary>
+    private void DrawDesk(DrawingContext ctx, double width, double? cpu, bool icons = true)
     {
         ctx.FillRectangle(DeskBrush, new Rect(0, 0, width, DesignHeight));
         ctx.FillRectangle(BarBrush, new Rect(0, BarTop, width, DesignHeight - BarTop));
         ctx.FillRectangle(BarLine, new Rect(0, BarTop, width, 1));
-        const int icons = 6;
-        const double icon = 22, gap = 10;
-        double start = width / 2 - (icons * icon + (icons - 1) * gap) / 2;
-        for (int i = 0; i < icons; i++)
-            ctx.DrawRectangle(IconBrush, null, new Rect(start + i * (icon + gap), BarTop + 11, icon, icon), 5, 5);
+        if (icons)
+            for (int i = 0; i < 6; i++)
+                ctx.DrawRectangle(IconBrush, null, IconRect(width, 6, i), 5, 5);
 
         if (cpu is not { } c) return;
         ctx.DrawRectangle(MeterBack, null, new Rect(14, 14, 120, 36), 8, 8);
