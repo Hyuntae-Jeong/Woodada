@@ -47,6 +47,11 @@ The original Woodada lets you select one monitor. This fork adds an **All monito
 
 Example tested layout: two portrait displays and two landscape displays. On monitors with different taskbar heights, the cat transfers to the next runway rather than performing a continuous vertical jump animation.
 
+<p align="center">
+  <img src="app/docs/settings-multimonitor.png" alt="Woodada Multi-Monitor General settings with All monitors selected and four displays listed" width="691"><br>
+  <sub>Actual R3 screenshot (Korean UI): General → Monitor → All monitors (left ↔ right). Individual monitors remain selectable.</sub>
+</p>
+
 ### ⚡ Better Windows CPU utilization monitoring
 
 This fork uses the Windows **Performance Data Helper (PDH)** API, prioritizing `% Processor Utility` from `Processor Information(_Total)` instead of relying only on the legacy `GetSystemTimes` CPU-time ratio.

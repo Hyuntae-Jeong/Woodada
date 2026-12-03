@@ -47,6 +47,11 @@
 
 세로 모니터 2대와 가로 모니터 2대의 실제 환경에서 동작을 확인했어요. 작업표시줄 높이가 다르면 다음 화면의 이동 경로로 고양이를 넘기며, 높이 차이를 연속적인 점프 애니메이션으로 표현하지는 않아요.
 
+<p align="center">
+  <img src="app/docs/settings-multimonitor.png" alt="Woodada Multi-Monitor 일반 설정에서 전체 모니터 모드와 개별 모니터 4대를 선택할 수 있는 화면" width="691"><br>
+  <sub>실제 R3 설정 화면: 일반 → 달릴 모니터 → 전체 모니터 (좌↔우 왕복). 기존처럼 개별 모니터도 선택할 수 있어요.</sub>
+</p>
+
 ### ⚡ Windows CPU 사용률 측정 개선
 
 기존 `GetSystemTimes` 기반 CPU 시간 비율에 더해 Windows **PDH(Performance Data Helper)** API의 `Processor Information(_Total)`에 있는 `% Processor Utility` 성능 카운터를 우선 사용해요.
