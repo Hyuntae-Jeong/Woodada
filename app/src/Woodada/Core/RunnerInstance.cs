@@ -66,6 +66,9 @@ public sealed class RunnerInstance
     /// <summary>포탈 스킨이 연 포탈 두 개와, 지금 지나가는 중인지.</summary>
     public PortalState Portal { get; } = new();
 
+    /// <summary>천사악마냥이 지금 천사인지 악마인지, 변신 진행과 떨어진 부품·불씨.</summary>
+    public AngelDevilState AngelDevil { get; } = new();
+
     /// <summary>포탈냥의 때·거리 값. 설정 창 미리보기는 폭이 좁아서 따로 정한다.</summary>
     public PortalTuning PortalTuning { get; set; } = PortalTuning.Overlay;
 
@@ -94,9 +97,15 @@ public sealed class RunnerInstance
             Ice.Clear();
             Kittens.Reset();
             Portal.Reset();
+            AngelDevil.ClearBits();
         }
         double prevCenter = State.X + size.Width / 2;
-        double moved = State.Advance(dt, _smoothedUsage, track, SpeedProfile.ForBodyWidth(size.Width));
+        // 천사악마냥은 변신하는 동안 잠깐 멈춰 선다. 다리도 같이 멈추게 시간째로 줄인다.
+        bool angelDevil = Skin == RunnerSkin.AngelDevil;
+        if (!angelDevil && AngelDevil.Worn) AngelDevil.Reset();
+        double moveDt = angelDevil ? dt * AngelDevilSkin.SpeedFactor(AngelDevil) : dt;
+        double moved = State.Advance(moveDt, _smoothedUsage, track, SpeedProfile.ForBodyWidth(size.Width));
+        if (angelDevil) AngelDevilSkin.Advance(AngelDevil, dt, _smoothedUsage, State, Sprite, size);
         // 포탈은 자리를 옮기므로 그릴 때가 아니라 움직인 바로 뒤에 진행한다. 옮겨진 거리는 달린 거리(moved)에 안 들어간다.
         bool portal = Skin == RunnerSkin.Portal;
         if (portal)

@@ -125,7 +125,7 @@ public static class RewardCatalog
 
     /// <summary>
     /// 모든 스킨, 도감 순서 그대로. 일반 버전에는 Released인 것만 보인다(AvailableSkins).
-    /// 1.0.0에 공개한 것: 유령냥·플래시냥·글리치냥. 1.5.0에 털실냥, 1.6.0에 다꾸냥, 1.9.0에 네온냥. 얼음냥·줄줄이냥·포탈냥은 아직 개발용 빌드에서만.
+    /// 1.0.0에 공개한 것: 유령냥·플래시냥·글리치냥. 1.5.0에 털실냥, 1.6.0에 다꾸냥, 1.9.0에 네온냥. 얼음냥·줄줄이냥·포탈냥·천사악마냥은 아직 개발용 빌드에서만.
     /// </summary>
     private static readonly LocText Rare = new("레어", "Rare");
     private static readonly LocText Epic = new("에픽", "Epic");
@@ -169,6 +169,10 @@ public static class RewardCatalog
             new("가끔 포탈을 쏴서 파랑으로 들어가 주황으로 튀어나와요. CPU가 바쁠수록 자주요.",
                 "Now and then it shoots a blue and an orange portal, runs into one and pops out of the other. More often when your CPU is busy."),
             Color.FromRgb(0x5F, 0xB4, 0xFF), Color.FromRgb(0x2A, 0x86, 0xE0)),
+        new(RunnerSkin.AngelDevil, new("천사악마냥", "Angel-Devil Cat"), 4, Legendary, false,
+            new("평소엔 링과 하얀 날개를 단 천사예요. 사용률이 55%를 넘으면 링이 깨지고 뿔이 솟아 악마로 변하고, 45% 아래로 내려오면 다시 천사가 돼요.",
+                "A halo and white wings while things are calm. Past 55% usage the halo shatters and horns pop out as it turns into a devil; below 45% it turns back into an angel."),
+            Color.FromRgb(0xFF, 0xD2, 0x4A), Color.FromRgb(0xC9, 0x8A, 0x12)),
     };
 
     /// <summary>
@@ -182,7 +186,7 @@ public static class RewardCatalog
 
     /// <summary>
     /// 뽑기 비율. 등급 몫(레어 60 : 에픽 30 : 전설 10)을 이 빌드에 있는 같은 등급 스킨끼리 똑같이 나눈다.
-    /// 일반 버전(1.6.0)은 유령이 60, 플래시·털실·다꾸가 10씩, 글리치가 10이고, 개발용 빌드는 유령·네온이 30씩, 플래시·얼음·털실·다꾸가 7.5씩, 글리치·줄줄이·포탈이 약 3.3씩이다.
+    /// 일반 버전(1.6.0)은 유령이 60, 플래시·털실·다꾸가 10씩, 글리치가 10이고, 개발용 빌드는 유령·네온이 30씩, 플래시·얼음·털실·다꾸가 7.5씩, 글리치·줄줄이·포탈·천사악마가 2.5씩이다.
     /// 가진 스킨을 빼고 남은 것끼리 이 비율로 고른다.
     /// </summary>
     public static double WeightOf(SkinInfo skin) =>

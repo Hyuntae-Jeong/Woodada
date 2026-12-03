@@ -26,6 +26,8 @@ internal sealed class RunnerPreview : Control
     {
         // 폭이 몸 6개 남짓이라 포탈을 가까이에 자주 연다.
         _runner.PortalTuning = PortalTuning.Preview;
+        // 미리보기는 잠깐 보는 곳이라, 천사악마냥은 CPU가 오르기를 기다리지 않고 시연으로 악마 모습과 변신도 보여 준다.
+        _runner.AngelDevil.Demo = true;
         _runners = new[] { _runner };
         _timer.Tick += (_, _) => Step();
         AttachedToVisualTree += (_, _) => _timer.Start();

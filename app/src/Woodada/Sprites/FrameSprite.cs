@@ -16,9 +16,10 @@ namespace Woodada.Sprites;
 /// </summary>
 public sealed class FrameSprite : IRunnerSprite
 {
-    // 설정 창의 색 칸(20개)과 미리보기, 플래시 잔상 색(러너마다 8개), 줄줄이 새끼 색(러너마다 4개), 네온 층(러너마다 4개), 그리고 개발용 빌드의 스킨 칸·뽑기 무대까지
+    // 설정 창의 색 칸(20개)과 미리보기, 플래시 잔상 색(러너마다 8개), 줄줄이 새끼 색(러너마다 4개), 네온 층(러너마다 4개),
+    // 천사악마냥 몸(크기마다 7개), 그리고 개발용 빌드의 스킨 칸·뽑기 무대까지
     // 함께 그려도 넘치지 않게. 넘치면 통째로 비우고 다시 칠하므로, 모자라면 매 프레임 그림을 새로 만든다.
-    private const int MaxCacheEntries = 160;
+    private const int MaxCacheEntries = 200;
 
     /// <summary>프레임을 어떤 모습으로 칠했는지.</summary>
     private enum FrameLook
@@ -38,6 +39,8 @@ public sealed class FrameSprite : IRunnerSprite
         NeonCore,
         /// <summary>다꾸냥(러너 색 + 눈에 흰 테두리·그림자를 두른 스티커).</summary>
         Daku,
+        /// <summary>천사악마냥의 악마 몸(색 + 빨간 눈).</summary>
+        DevilEyes,
     }
 
     private readonly record struct FrameKey(FrameLook Look, uint Argb, int Height, bool LightBack, double UnitPixels);
@@ -131,6 +134,32 @@ public sealed class FrameSprite : IRunnerSprite
         double core = NeonSkin.CoreOpacityFor(usagePercent, lit);
         if (core > 0.01)
             using (ctx.PushOpacity(Math.Min(1, core))) Blit(ctx, Frame(FrameLook.NeonCore), box, pose.Facing, scale, pad);
+    }
+
+    public SpriteAnchors? AnchorsFor(RunnerPose pose) => _masks[FrameIndex(pose, _masks.Length)].Anchors;
+
+    public void DrawAngelDevil(DrawingContext ctx, Rect box, RunnerPose pose, double renderScaling, AngelDevilState state, double usagePercent)
+    {
+        double scale = renderScaling > 0 ? renderScaling : 1;
+        int pixelHeight = Math.Max(4, (int)Math.Round(box.Height * scale));
+        int index = FrameIndex(pose, _masks.Length);
+        AngelDevilSkin.DrawBody(ctx, box, pose, _masks[index].Anchors, state, usagePercent, (coat, opacity, at) =>
+        {
+            // 눈이 있는 몸(천사·빨간 눈 악마)만 따로 만들고, 나머지는 한 색 실루엣이다.
+            var look = coat switch
+            {
+                AngelDevilSkin.Coat.Angel => FrameLook.Tinted,
+                AngelDevilSkin.Coat.DevilEyes => FrameLook.DevilEyes,
+                _ => FrameLook.Silhouette,
+            };
+            var bmp = GetFrames(new FrameKey(look, AngelDevilSkin.CoatColor(coat).ToUInt32(), pixelHeight, false, 1))[index];
+            if (opacity >= 0.999)
+            {
+                Blit(ctx, bmp, at, pose.Facing, scale, 0);
+                return;
+            }
+            using (ctx.PushOpacity(Math.Max(0, opacity))) Blit(ctx, bmp, at, pose.Facing, scale, 0);
+        });
     }
 
     public void DrawGlitch(DrawingContext ctx, Rect box, RunnerPose pose, Color color, double renderScaling, GlitchShape? shape)
@@ -228,12 +257,12 @@ public sealed class FrameSprite : IRunnerSprite
         }
     }
 
-    private static Bitmap PickFrame(Bitmap[] frames, RunnerPose pose)
+    private static Bitmap PickFrame(Bitmap[] frames, RunnerPose pose) => frames[FrameIndex(pose, frames.Length)];
+
+    private static int FrameIndex(RunnerPose pose, int count)
     {
-        int count = frames.Length;
         int index = (int)(pose.GaitPhase * count) % count;
-        if (index < 0) index += count;
-        return frames[index];
+        return index < 0 ? index + count : index;
     }
 
     /// <param name="pad">그림이 몸보다 사방으로 큰 만큼(논리 단위).</param>
@@ -279,6 +308,7 @@ public sealed class FrameSprite : IRunnerSprite
             FrameLook.NeonTube => m.RenderNeon(color, NeonSkin.Layer.Tube, width, height, key.UnitPixels),
             FrameLook.NeonCore => m.RenderNeon(color, NeonSkin.Layer.Core, width, height, key.UnitPixels),
             FrameLook.Daku => m.RenderDaku(color, width, height),
+            FrameLook.DevilEyes => m.Render(color, width, height, AngelDevilSkin.DevilEye),
             _ => m.Render(color, width, height),
         }).ToArray();
         _cache[key] = frames;
@@ -336,6 +366,9 @@ public sealed class FrameSprite : IRunnerSprite
         private byte[] _bodyAlpha = [];
         private bool[] _eye = [];
 
+        /// <summary>천사악마냥 부품을 붙일 자리(이 프레임 픽셀 좌표).</summary>
+        public SpriteAnchors Anchors { get; private set; }
+
         public static FrameMask Build(AlphaImage src, PixelRect crop)
         {
             int w = crop.Width, h = crop.Height;
@@ -344,7 +377,57 @@ public sealed class FrameSprite : IRunnerSprite
             for (int x = 0; x < w; x++)
                 alpha[y * w + x] = src.Alpha(crop.X + x, crop.Y + y);
 
-            return new FrameMask { _width = w, _height = h, _bodyAlpha = alpha, _eye = FindEyes(alpha, w, h) };
+            var eye = FindEyes(alpha, w, h);
+            return new FrameMask { _width = w, _height = h, _bodyAlpha = alpha, _eye = eye, Anchors = FindAnchors(alpha, eye, w, h) };
+        }
+
+        /// <summary>
+        /// 천사악마냥 부품 자리를 몸 모양에서 찾는다. 눈 구멍이 머리 자리를 알려 주고, 각 열의 맨 윗줄이 등선이다.
+        /// 거리 값은 고양이 프레임(키 73)에서 시안과 맞춘 것이고, 다른 러너는 키 비율로 늘린다.
+        /// </summary>
+        private static SpriteAnchors FindAnchors(byte[] alpha, bool[] eye, int w, int h)
+        {
+            var top = new double[w];
+            int tailX = -1;
+            for (int x = 0; x < w; x++)
+            {
+                top[x] = h;
+                for (int y = 0; y < h; y++)
+                {
+                    if (alpha[y * w + x] < 128) continue;
+                    top[x] = y;
+                    break;
+                }
+                if (tailX < 0 && top[x] < h) tailX = x;
+            }
+            if (tailX < 0) return SpriteAnchors.Guess(w, h);
+
+            int ex0 = w, ex1 = -1, ey0 = h, ey1 = -1;
+            for (int i = 0; i < eye.Length; i++)
+            {
+                if (!eye[i]) continue;
+                int x = i % w, y = i / w;
+                ex0 = Math.Min(ex0, x); ex1 = Math.Max(ex1, x);
+                ey0 = Math.Min(ey0, y); ey1 = Math.Max(ey1, y);
+            }
+            if (ex1 < 0) return SpriteAnchors.Guess(w, h);
+
+            double s = h / AngelDevilSkin.CatHeight;
+            double Top(double x) => top[Math.Clamp((int)Math.Round(x), 0, w - 1)];
+            double headTop = h;
+            for (int x = Math.Max(0, ex0 - 2); x <= Math.Min(w - 1, ex1 + 2); x++) headTop = Math.Min(headTop, top[x]);
+
+            var eyeBox = new Rect(ex0, ey0, ex1 - ex0 + 1, ey1 - ey0 + 1);
+            // 몸이 짧은 러너(토끼)는 고양이 거리만큼 물리면 등 뒤 허공이라, 눈~꼬리 길이의 35%를 넘지 않게 한다.
+            double shoulderX = eyeBox.Center.X - Math.Min(26 * s, (eyeBox.Center.X - tailX) * 0.35);
+            var tail = new Point(tailX + 1.5, Top(tailX) + 1);
+            return new SpriteAnchors(w, h, eyeBox,
+                HornBack: new Point(ex0 + 3 * s, headTop + 6 * s),
+                HornFront: new Point(ex1 - 4 * s, headTop + 5 * s),
+                Halo: new Point(eyeBox.Center.X - 4 * s, headTop - 10 * s),
+                Shoulder: new Point(shoulderX, Top(shoulderX)),
+                Tail: tail,
+                TailAngle: Math.Atan2(tail.Y - h * 0.48, tail.X - w * 0.39));
         }
 
         /// <summary>
@@ -406,7 +489,7 @@ public sealed class FrameSprite : IRunnerSprite
         }
 
         /// <summary>색을 칠한 원본 크기 프레임을 목표 크기로 줄여 화면에 바로 찍을 수 있는 그림으로 만든다.</summary>
-        public Bitmap Render(Color color, int width, int height) => Scale(Tint(color), width, height);
+        public Bitmap Render(Color color, int width, int height, Color? eyeColor = null) => Scale(Tint(color, eyeColor), width, height);
 
         /// <summary>눈 구멍까지 메운 몸 모양을 한 색으로 칠한다. 잔상은 눈이 비치면 지저분해서 모양만 남긴다.</summary>
         public Bitmap RenderSilhouette(Color color, int width, int height)
@@ -516,10 +599,10 @@ public sealed class FrameSprite : IRunnerSprite
             return result;
         }
 
-        private byte[] Tint(Color color)
+        private byte[] Tint(Color color, Color? eyes = null)
         {
             // 흰 고양이에 흰 눈은 안 보이니 밝은 색이면 눈을 어둡게.
-            Color eyeColor = ColorUtil.Luminance(color) > 0.7 ? Color.FromRgb(45, 42, 48) : Colors.White;
+            Color eyeColor = eyes ?? (ColorUtil.Luminance(color) > 0.7 ? Color.FromRgb(45, 42, 48) : Colors.White);
             var bytes = new byte[_width * _height * 4];
             for (int i = 0; i < _bodyAlpha.Length; i++)
             {

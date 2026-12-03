@@ -49,6 +49,16 @@ public interface IRunnerSprite
     void DrawNeon(DrawingContext ctx, Rect box, RunnerPose pose, Color color, double renderScaling, double lit, double usagePercent) =>
         Draw(ctx, box, pose, color, renderScaling);
 
+    /// <summary>
+    /// 천사악마냥으로 그린다. 몸은 변신 상태에 따라 천사·악마 몸을 섞어 찍고, 링·날개·뿔 같은 부품을 붙인다.
+    /// 지원하지 않는 스프라이트는 천사 몸색만 칠한다.
+    /// </summary>
+    void DrawAngelDevil(DrawingContext ctx, Rect box, RunnerPose pose, double renderScaling, AngelDevilState state, double usagePercent) =>
+        Draw(ctx, box, pose, AngelDevilSkin.AngelBody, renderScaling);
+
+    /// <summary>이 자세의 프레임에서 부품을 붙일 자리. 모르면 null이고, 그러면 몸 상자 비율로 짐작한다.</summary>
+    SpriteAnchors? AnchorsFor(RunnerPose pose) => null;
+
     /// <summary>눈 없이 한 색으로 칠한 몸 모양을 opacity만큼 비치게 그린다. 플래시 스킨의 잔상이다.</summary>
     void DrawSilhouette(DrawingContext ctx, Rect box, RunnerPose pose, Color color, double opacity, double renderScaling)
     {

@@ -30,6 +30,8 @@ internal sealed class TreadmillRunner
         _runner.State.Direction = 1;
         // 칸이 좁고 트랙이 끝없어서, 포탈을 고양이 가까이에 자주 연다.
         _runner.PortalTuning = PortalTuning.Treadmill;
+        // 칸·무대는 사용률을 고정해 그려서, 천사악마냥은 사용률 대신 시연으로 악마 모습과 변신도 보여 준다.
+        _runner.AngelDevil.Demo = true;
         _runners = new[] { _runner };
     }
 

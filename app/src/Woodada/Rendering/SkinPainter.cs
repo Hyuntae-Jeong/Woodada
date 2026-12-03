@@ -27,6 +27,8 @@ internal enum FrameLayer
     YarnFront,
     /// <summary>다꾸냥이 붙인 스티커 한 장. Box는 스티커 자리고, Seconds는 스티커 시계다.</summary>
     DakuSticker,
+    /// <summary>천사악마냥 몸 뒤에 깔리는 빛줄기·떨어진 부품·불씨. Box는 떠오르기 전 몸 자리다.</summary>
+    AngelDevilBits,
 }
 
 /// <summary>
@@ -50,12 +52,13 @@ internal enum FrameLayer
 /// <param name="Keep">+1이면 자른 선 오른쪽, -1이면 왼쪽을 남긴다.</param>
 /// <param name="Yarn">털실냥 털실. 털실 레이어가 높이·실 꼬리·찰 때 튄 선을 읽는다.</param>
 /// <param name="Sticker">다꾸냥 스티커. 붙고 떨어지는 때와 그림을 읽는다.</param>
+/// <param name="AngelDevil">천사악마냥 상태. 몸은 변신 진행을, 입자 레이어는 입자를 읽는다.</param>
 internal readonly record struct RunnerFrame(IRunnerSprite Sprite, Rect Box, RunnerPose Pose, Color Color,
     RunnerSkin Skin = RunnerSkin.None, bool LightBackground = false,
     FrameLayer Layer = FrameLayer.Body, double Opacity = 1, double Usage = 0, double Seconds = 0, double Phase = 0,
     GlitchShape? Glitch = null, IceState? Frost = null, double OriginX = 0,
     PortalState? Portal = null, int PortalIndex = 0, double ShotDx = 0, bool Passing = false, double Cut = double.NaN, int Keep = 0,
-    YarnBall? Yarn = null, DakuSticker? Sticker = null);
+    YarnBall? Yarn = null, DakuSticker? Sticker = null, AngelDevilState? AngelDevil = null);
 
 /// <summary>
 /// 러너 한 마리를 스킨까지 입혀 그릴 것들(불꽃 줄기 · 잔상 · 서리 · 새끼 · 몸)로 풀고, 그린다.
@@ -106,6 +109,19 @@ internal static class SkinPainter
         if (skin == RunnerSkin.Portal)
         {
             AddPortals(frames, r, originX, floorY, box, pose, color, seconds, lightBackground);
+            return;
+        }
+        if (skin == RunnerSkin.AngelDevil)
+        {
+            // 입자는 트랙 좌표로 기억해서, 지금 몸 자리를 적어 두고 그 상자에 맞춰 그린다. 활공하면 몸만 떠오른다.
+            var state = r.AngelDevil;
+            state.BodyX = r.State.X;
+            state.BodyHeight = size.Height;
+            frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground,
+                Layer: FrameLayer.AngelDevilBits, AngelDevil: state));
+            var lifted = box.Translate(new Vector(0, -AngelDevilSkin.Lift(state, size.Height)));
+            frames.Add(new RunnerFrame(r.Sprite, lifted, AngelDevilSkin.GlidePose(state, pose), color, skin, lightBackground,
+                Usage: r.Usage, AngelDevil: state));
             return;
         }
         frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground, Glitch: glitch));
@@ -289,6 +305,12 @@ internal static class SkinPainter
                     break;
                 case FrameLayer.DakuSticker:
                     DakuSkin.DrawSticker(ctx, f.Box, f.Sticker!, f.Seconds, scaling);
+                    break;
+                case FrameLayer.AngelDevilBits:
+                    AngelDevilSkin.DrawBits(ctx, f.Box, f.Pose.Facing, f.AngelDevil!);
+                    break;
+                case FrameLayer.Body when f.Skin == RunnerSkin.AngelDevil && f.AngelDevil is { } angelDevil:
+                    f.Sprite.DrawAngelDevil(ctx, f.Box, f.Pose, scaling, angelDevil, f.Usage);
                     break;
                 case FrameLayer.Body when f.Skin == RunnerSkin.Neon:
                     f.Sprite.DrawNeon(ctx, f.Box, f.Pose, f.Color, scaling, f.Opacity, f.Usage);
