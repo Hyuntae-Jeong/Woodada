@@ -4,40 +4,83 @@
 
 <img src="app/docs/icon.png" alt="Woodada icon" width="128" height="128">
 
-<h1><b>Woodada</b></h1>
+<h1>Woodada Multi-Monitor</h1>
 
-**A cat that gets the zoomies on your taskbar**
+**One cat. Multiple monitors. Endless zoomies.**
 
-The busier your computer gets, the faster the cat runs.
+The busier your computer gets, the faster your cat runs — now across all your monitors.
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-12%2B-000000?logo=apple&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
 
-<br>
-<img src="app/docs/demo.gif" alt="Woodada cats running across the taskbar" width="100%">
+An unofficial community fork of [Woodada](https://github.com/Hyuntae-Jeong/Woodada) by Hyuntae Jeong, enhanced by [mybrainz-git](https://github.com/mybrainz-git).
+
+<img src="app/docs/demo.gif" alt="Original Woodada taskbar animation" width="100%">
+
+<sub>Original Woodada demo — illustrates the inherited features, not the new multi-monitor mode.</sub>
 
 <br><br>
+<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases"><img src="app/docs/download-windows.svg" alt="Check Windows release availability" height="64"></a>
 
-<!-- 앱 아이콘처럼 왼쪽 검정(Windows)·오른쪽 크림(macOS) 반반 버튼. 두 링크 사이에 공백이 없어야 한 알약처럼 붙는다. -->
-<a href="https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada.exe"><img src="app/docs/download-windows.svg" alt="Download for Windows" height="64"></a><a href="https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada-mac-arm64.dmg"><img src="app/docs/download-macos-en.svg" alt="Download for macOS (Apple Silicon)" height="64"></a>
-
-On an Intel Mac? Grab [this one](https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada-mac-x64.dmg) instead.
+[Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) · [Source code](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [Original Woodada](https://github.com/Hyuntae-Jeong/Woodada)
 
 </div>
 
-<br>
+> [!NOTE]
+> The current enhancement baseline is R3. This fork focuses on Windows x64; the macOS enhancements have not been implemented or validated. Public binary releases are subject to license clearance and release validation. If no release is available, follow the local build instructions below.
+
+## ✨ What's new in this fork
+
+### 🖥️ Run across all monitors
+
+The original Woodada lets you select one monitor. This fork adds an **All monitors** mode so that each CPU or memory cat can run across the entire horizontal monitor arrangement and back again.
+
+- Uses real desktop coordinates rather than Windows display numbers.
+- Supports mixed portrait and landscape layouts, negative coordinates and different screen heights.
+- Hands the same runner to the next monitor, reversing direction only at the outer ends of the route.
+- Keeps single-monitor mode, per-monitor distance calculation and full-screen hiding behavior.
+- Refreshes the route as connected displays change.
+
+```text
+ [Monitor 4] ↔ [Monitor 3] ↔ [Monitor 1] ↔ [Monitor 2]
+      leftmost                              rightmost
+```
+
+Example tested layout: two portrait displays and two landscape displays. On monitors with different taskbar heights, the cat transfers to the next runway rather than performing a continuous vertical jump animation.
+
+### ⚡ Better Windows CPU utilization monitoring
+
+This fork uses the Windows **Performance Data Helper (PDH)** API, prioritizing `% Processor Utility` from `Processor Information(_Total)` instead of relying only on the legacy `GetSystemTimes` CPU-time ratio.
+
+- Processor Utility is the R3 default; Processor Time remains selectable.
+- English counter paths work without localized counter names on Korean and other Windows installations.
+- If the preferred counter is unavailable, the alternate PDH counter and then `GetSystemTimes` are used. Failed PDH queries are retried.
+- The tray tooltip identifies the CPU measurement source. Usage passed to the runner is limited to 0–100%.
+- The original speed curve, memory sampling and reward calculation are preserved.
+
+On the developer's Windows 11 laptop (AMD Ryzen 7 PRO 4750U, 8 cores / 16 threads), a 30-sample diagnostic recorded a mean of 1.50% using PDH Processor Time and 28.43% using PDH Processor Utility. Switching to Utility resolved the observed slow-running behavior in a subsequent manual test. These are measurements from one machine, not a guarantee of exact Task Manager parity on every Windows version.
+
+| Feature | Original Woodada | Multi-Monitor R3 |
+|---|---|---|
+| Monitor selection | One monitor | One or all monitors |
+| Horizontal route | Single screen | Entire left-to-right monitor arrangement |
+| Windows CPU sampling | GetSystemTimes | PDH Utility / Time, legacy fallback |
+| CPU source in tray tooltip | — | Available |
+| Memory cats, customization and rewards | Available | Retained |
+| Existing user data | `%APPDATA%\Woodada` | Same location |
+| Automatic updates | Official releases | Disabled for the local `0.0.0` build |
 
 ## 🐈 What it does
 
-- 🏃 **Runs faster when your computer is busy** — A CPU cat and a memory cat dash back and forth along your taskbar (or the Dock on a Mac).
-- 🐟 **Earn fish as they run** — The more they run, the more fish you collect. Spend fish on new colors and new friends.
-- 🎨 **Make it yours** — Pick from 20 colors for each cat and change its size.
-- 🎰 **Cat Gacha** — Save up fish and try your luck for a special cat.
-- 📏 **How far did it run today?** — Distance is based on your monitor's real size, so you'll see things like "1.2 km today".
-- 🪶 **Stays out of your way** — Clicks pass right through the cats to the window underneath, they hide on their own in full-screen apps like games or presentations, and you can keep them out of screenshots and screen sharing.
-- 🔄 **Always up to date** — Updates itself when a new version comes out.
+- 🏃 **Runs faster when your computer is busy** — CPU and memory cats run along the taskbar according to resource usage.
+- 🐟 **Earn fish as they run** — Collect fish and spend them on colors and new friends.
+- 🎨 **Make it yours** — Choose from 20 colors for each cat and adjust its size.
+- 🎰 **Cat Gacha** — Save fish and try your luck for a special cat.
+- 📏 **Track running distance** — Distance is calculated from the monitor's physical pixel size when available; otherwise an estimate is used.
+- 🪶 **Stays out of your way** — Click-through overlays, full-screen hiding and optional capture exclusion remain available.
 
 <p align="center">
-  <img src="app/docs/settings-en.png" alt="Woodada settings — choosing cat colors and special skins" width="600">
+  <img src="app/docs/settings-en.png" alt="Original Woodada settings" width="600"><br>
+  <sub>Original settings screenshot; the R3 Monitor selector adds the All monitors option.</sub>
 </p>
 
 ### 🎰 Special cats from the Cat Gacha
@@ -51,87 +94,96 @@ On an Intel Mac? Grab [this one](https://github.com/Hyuntae-Jeong/Woodada/releas
 | ★★★ | **Sticker Cat** | Runs as a sticker and decorates its trail with stickers. The busier it gets, the more it sticks |
 | ★★★★ | **Glitch Cat** | Every now and then it flickers like a broken screen |
 
-A dachshund and a rabbit will be joining the run soon. 🐕 🐇
+The original project also includes dachshund and rabbit artwork. 🐕 🐇
 
-<br>
+> Special skins are inherited from the original project and remain subject to their separate license. The fork does not claim ownership of those designs.
 
-## 📥 Install
+## 📥 Getting started
 
-### Windows
+### Windows x64
 
-1. Use the **Windows** button above to download `Woodada.exe`.
-2. Put it somewhere handy, like your desktop, and double-click it. There's nothing to install.
-3. The cats show up on your taskbar. Click the cat icon in the system tray (bottom right) to open the settings.
-
-> [!TIP]
-> If you see a "Windows protected your PC" message, click **More info → Run anyway**.
-> Automatic updates won't work if you keep the app in a folder that needs admin rights, like `Program Files`.
-
-### macOS
-
-1. Use the **macOS** button above to download the `.dmg`. (Intel Macs: use the link under the button.)
-2. Open the `.dmg` and drag Woodada into your Applications folder.
-3. Launch it and the cats show up on your Dock. Open the settings from the cat icon in the menu bar.
+1. Check this fork's [Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) page. If no authorized binary is published, build locally using the instructions below.
+2. Quit any existing Woodada instance using the tray menu.
+3. Run `Woodada.exe` from a folder you control. The self-contained build includes its .NET runtime.
+4. Open settings from the cat icon in the Windows system tray.
+5. Go to **General → Monitor → All monitors (left ↔ right)**. Select an individual monitor instead to use the original behavior.
 
 > [!TIP]
-> If macOS says the app is from an "unidentified developer" the first time you open it, go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
+> Arrange the displays in Windows **Settings → System → Display** first. Woodada follows their desktop coordinates, not their display numbers. If Windows flags an unsigned build, verify its source and integrity before deciding whether to run it.
 
-<br>
+### CPU measurement mode
+
+Utility is used by default when `cpu_mode.txt` is missing, empty or invalid. To explicitly select a mode, quit Woodada, create a plain-text `cpu_mode.txt` alongside `Woodada.exe` containing either `utility` or `time`, then restart the app. Hover over the tray icon to see the active data source. Short-term differences from Task Manager are expected because sampling intervals and metrics may differ.
+
+## 🛠️ Build from source
+
+Run the following in PowerShell on Windows with Git and the .NET 9 SDK installed (the current R3 target framework is `net9.0`). These commands require the R3 changes to be present in the checked-out source.
+
+```powershell
+git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
+cd Woodada-MultiMonitor
+
+dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
+```
+
+Output: `dist/Woodada.exe`. Keep `Version=0.0.0` for this local build so it does not automatically update to the upstream release. The current R3 baseline still uses .NET 9; migration to a supported LTS target and public distribution are separate tasks.
+
+### Tests
+
+```powershell
+dotnet run --project app/tests/Woodada.RouteTests/Woodada.RouteTests.csproj -c Release
+dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Release
+```
+
+The R3 source adds route and CPU sampling tests. Manual validation was performed on one Windows 11 four-monitor setup; other hardware, display arrangements and Windows versions require additional testing.
 
 ## 💬 FAQ
 
 <details>
 <summary><b>Can it start when I turn on my computer?</b></summary>
 
-<br>
-
-Yes. Turn on **Start with Windows** (or **Open at Login** on a Mac) from the tray or menu bar icon.
+Yes. Enable **Start with Windows** from the tray menu. If you move the executable, refresh this setting from the new location.
 </details>
 
 <details>
 <summary><b>How do I update it?</b></summary>
 
-<br>
-
-You don't have to. Every time the app starts, it checks for a new version and swaps it in on its own.
+The R3 local build disables the original automatic updater. Check this fork for changes, close the running instance and replace the executable with a verified newer build. Do not assume the upstream binary contains the fork's changes.
 </details>
 
 <details>
-<summary><b>I have more than one monitor.</b></summary>
+<summary><b>Will my existing cats, fish and records be kept?</b></summary>
 
-<br>
-
-Pick which monitor the cats run on in the **General** tab of the settings. They follow your taskbar whether it's at the top, bottom, left, or right.
+Release builds use the same `%APPDATA%\Woodada` folder as the original app. Back it up before switching builds. The original and fork also share the release-build single-instance lock, so close one before starting the other.
 </details>
 
 <details>
-<summary><b>I hide the Dock on my Mac.</b></summary>
+<summary><b>Does it support macOS?</b></summary>
 
-<br>
-
-If the Dock is hidden or on the side of the screen, the cats run along the bottom of the screen instead.
+The original project supports macOS, but the all-monitor mode and PDH changes in this fork are Windows-specific. For official macOS builds, visit [upstream releases](https://github.com/Hyuntae-Jeong/Woodada/releases).
 </details>
 
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-<br>
-
-- **Windows** — Quit from the tray icon, then delete `Woodada.exe`. To erase your records too, delete the `%APPDATA%\Woodada` folder.
-- **macOS** — Quit from the menu bar icon, then move Woodada from your Applications folder to the Trash. Your records are in `~/Library/Application Support/Woodada`.
+Disable Start with Windows if enabled, quit from the tray and delete the executable. Only delete `%APPDATA%\Woodada` if you also intend to erase settings, fish and running records; it is shared with the original release build.
 </details>
-
-<br>
 
 ## 🙏 Credits
 
-The cat sprites come from [RunCat365](https://github.com/runcat-dev/RunCat365) (runcat-dev, Apache License 2.0).
-The dachshund and rabbit were hand-drawn to match the cat's style.
-The special gacha skins (Flash, Ghost, Glitch, Yarn, Sticker, Ice, Kittens, Neon, Portal) are original effects designed on top of these cat sprites.
+- **Original application, UI and special skin effects:** [Hyuntae Jeong / Woodada](https://github.com/Hyuntae-Jeong/Woodada).
+- **Multi-monitor navigation and Windows CPU monitoring enhancements:** [mybrainz-git](https://github.com/mybrainz-git).
+- **Cat sprites:** [RunCat365](https://github.com/runcat-dev/RunCat365) by runcat-dev (Apache License 2.0).
+- **Dachshund and rabbit sprites:** hand-drawn for the original Woodada project.
+
+Thanks to the original author for sharing Woodada and making this contribution possible.
 
 ## 📄 License
 
-Woodada is free and open source under the [MIT License](LICENSE), with two exceptions.
+The original MIT license and asset-specific notices remain in effect. This is an unofficial fork, not an official Woodada release.
 
-- **The cat sprites** follow their original license (Apache License 2.0, [`app/src/Woodada/Assets/RunCat/LICENSE`](app/src/Woodada/Assets/RunCat/LICENSE)).
-- **The special skin designs** are not covered by the MIT License. You're free to use them in official releases, but copying them into other products or distributing modified versions needs permission. The covered files and terms are in [`app/src/Woodada/Sprites/Skins/LICENSE`](app/src/Woodada/Sprites/Skins/LICENSE).
+- **General source code:** [MIT License](LICENSE).
+- **Cat sprites:** [Apache License 2.0](app/src/Woodada/Assets/RunCat/LICENSE).
+- **Special skin designs and covered effects:** [separate copyright notice](app/src/Woodada/Sprites/Skins/LICENSE), not MIT. GitHub forking, contribution by pull request, and screenshots or recordings to introduce Woodada are permitted as described there. Other uses or distribution involving the covered material may require prior written permission from the copyright holder. Public modified binaries containing these materials must not be distributed without the necessary permission.
+
+Please preserve all original copyright and license notices.

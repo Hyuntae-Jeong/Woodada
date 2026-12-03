@@ -1448,6 +1448,12 @@ internal sealed class SettingsWindow : Window
         string earned = GameArt.FormatCount(_rewards.EarnedFish), spentFish = GameArt.FormatCount(_rewards.Current.SpentFish);
         _fishLine.Text = Loc.T($"지금까지 생선 {earned}개를 모았고, {spentFish}개를 썼어요", $"Earned {earned} fish so far and spent {spentFish}");
 
+        if (ScreenCatalog.IsAllMonitors(_working.MonitorDeviceName))
+        {
+            _pitchNote.Text = Loc.T("전체 모니터: 실제로 달린 각 모니터의 픽셀 크기로 거리를 계산해요.",
+                "All monitors: distance uses the pixel pitch of each monitor actually traversed.");
+            return;
+        }
         if (ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is not { } screen)
         {
             _pitchNote.Text = "";
@@ -1719,7 +1725,9 @@ internal sealed class SettingsWindow : Window
             _monitorItems = ScreenCatalog.List(Screens).ToList();
             _monitor.ItemsSource = _monitorItems.Select(m => m.Label).ToList();
             // 저장된 모니터가 지금 없으면(분리됨) 실제로 쓰이는 주 모니터를 선택해 보여준다.
-            string? current = ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is { } s ? _platform.ScreenKey(s) : null;
+            string? current = ScreenCatalog.IsAllMonitors(_working.MonitorDeviceName)
+                ? ScreenCatalog.AllMonitorsKey
+                : ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is { } s ? _platform.ScreenKey(s) : null;
             int index = _monitorItems.FindIndex(m => m.Key == current);
             _monitor.SelectedIndex = index >= 0 ? index : _monitorItems.Count > 0 ? 0 : -1;
         }

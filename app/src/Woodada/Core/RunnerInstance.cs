@@ -116,6 +116,63 @@ public sealed class RunnerInstance
         return moved;
     }
 
+    /// <summary>Forget placement when entering/leaving multi-monitor mode.</summary>
+    internal void ResetPlacement()
+    {
+        _placed = false;
+        _wearingPortal = false;
+        _trail.Clear();
+        Ice.Clear();
+        Kittens.Reset();
+        Portal.Reset();
+    }
+
+    /// <summary>
+    /// Multi-monitor update. One state, one usage sample, one gait clock. Effects anchored
+    /// to a physical screen are reset at a handoff; portals remain local to the current screen.
+    /// </summary>
+    internal RouteStep UpdateAcross(double dt, double rawUsage, IReadOnlyList<RouteSegment> route,
+        string? currentKey, bool geometryChanged)
+    {
+        _smoothedUsage = MetricSampler.Smooth(_smoothedUsage, rawUsage, dt);
+        var size = BodySize;
+        var profile = SpeedProfile.ForBodyWidth(size.Width);
+        RoutePosition? current = currentKey is null ? null : new RoutePosition(currentKey, State.X, State.Direction);
+        double previousX = State.X;
+        double previousCenter = previousX + size.Width / 2;
+        var step = MonitorRoute.Advance(route, size.Width, current, profile.SpeedAt(_smoothedUsage) * dt);
+        State.ApplyRouteStep(step.Position, dt, _smoothedUsage, profile);
+        _placed = true;
+        _odometer += step.Distance;
+
+        var segment = route.First(s => s.Key == step.Position.Key);
+        var track = new TrackBounds(segment.Left, Math.Max(segment.Left, segment.Right - size.Width));
+        bool changed = step.Transferred || geometryChanged || previousX < track.MinX || previousX > track.MaxX;
+        if (changed)
+        {
+            // Do not interpolate old screen coordinates into a new screen's effects.
+            _trail.Clear();
+            double back = TrailBodyLengths * size.Width;
+            _trail.Add(new TrailSample(_odometer - back, State.X - State.Direction * back, State.Direction, State.GaitPhase));
+            Ice.Clear();
+            Kittens.Reset();
+            Portal.Reset(PortalTuning.FirstWait);
+        }
+        bool portal = Skin == RunnerSkin.Portal;
+        if (portal && !changed && track.Width > 0)
+        {
+            if (!_wearingPortal) Portal.Reset(PortalTuning.FirstWait);
+            PortalSkin.Advance(Portal, State, previousCenter, dt, track, size.Width, PortalTuning);
+            State.X = Math.Clamp(State.X, track.MinX, track.MaxX);
+        }
+        else if (!portal && Portal.Active) Portal.Reset();
+        _wearingPortal = portal;
+        _trail.Add(new TrailSample(_odometer, State.X, State.Direction, State.GaitPhase));
+        double keep = _odometer - TrailBodyLengths * size.Width;
+        while (_trail.Count > 2 && (_trail[1].Odometer <= keep || _trail.Count > MaxTrailSamples)) _trail.RemoveAt(0);
+        return step;
+    }
+
     /// <summary>
     /// 지금 자리에서 지나온 길을 따라 distance만큼 뒤의 지점. 기록 사이는 선형으로 이어서
     /// 프레임 간격보다 촘촘한 잔상도 부드럽게 놓인다. 기록이 없으면 null.
