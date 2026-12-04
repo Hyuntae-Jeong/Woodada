@@ -1,20 +1,31 @@
 using Woodada.Platform;
+using Woodada.Platform.Windows;
 
 namespace Woodada.Core;
 
 public enum MetricKind { Cpu, Memory }
 
-/// <summary>CPU·메모리 사용률 수집. 값을 읽는 방법만 OS마다 다르고(IPlatform), 계산은 여기서 한다.</summary>
-public sealed class MetricSampler
+/// <summary>CPU·메모리 사용률 수집. Windows는 PDH를 우선 사용하고 기존 CPU 시간은 대체 경로로 유지한다.</summary>
+public sealed class MetricSampler : IDisposable
 {
     private readonly IPlatform _platform = PlatformServices.Current;
-    private ulong _prevIdle, _prevTotal;
-    private bool _primed;
+    private readonly CpuTimeDelta _legacy = new();
+    private readonly WindowsCpuCounters? _windowsCpu;
+    private readonly CpuMode _mode;
 
     public double Cpu { get; private set; }
     public double Memory { get; private set; }
+    public string CpuSource { get; private set; } = "Waiting";
 
-    public MetricSampler() => Sample();
+    public MetricSampler()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            _mode = WindowsCpuCounters.ReadMode(Path.Combine(AppContext.BaseDirectory, "cpu_mode.txt"));
+            _windowsCpu = new WindowsCpuCounters();
+        }
+        Sample();
+    }
 
     public double Read(MetricKind kind) => kind switch
     {
@@ -23,28 +34,28 @@ public sealed class MetricSampler
         _ => 0,
     };
 
-    /// <summary>
-    /// 샘플이 0.5초마다 계단식으로 바뀌므로 지수이동평균으로 부드럽게 따라가게 한다(시정수 ≈ 0.6초).
-    /// 처음(NaN)에는 바로 그 값에서 시작한다.
-    /// </summary>
+    /// <summary>기존 지수이동평균과 이동 속도 계산을 그대로 유지한다.</summary>
     public static double Smooth(double previous, double raw, double dt) =>
         double.IsNaN(previous) ? raw : previous + (raw - previous) * Math.Min(1, dt / 0.6);
 
     public void Sample()
     {
-        if (_platform.TryReadCpuTimes(out ulong idle, out ulong total))
+        double? legacy = null;
+        if (_platform.TryReadCpuTimes(out ulong idle, out ulong total)) legacy = _legacy.Sample(idle, total);
+        if (_windowsCpu is not null)
         {
-            // 누적 카운터가 한 바퀴 돌아 줄어들었으면(macOS는 32비트 틱) 이번 값은 버리고 다시 잰다.
-            if (_primed && total > _prevTotal && idle >= _prevIdle)
-            {
-                double busy = (total - _prevTotal) - (double)(idle - _prevIdle);
-                Cpu = Math.Clamp(100.0 * busy / (total - _prevTotal), 0, 100);
-            }
-            _prevIdle = idle;
-            _prevTotal = total;
-            _primed = true;
+            _windowsCpu.Sample();
+            var reading = WindowsCpuCounters.Choose(_mode, _windowsCpu.Time, _windowsCpu.Utility, legacy);
+            if (reading.Value is double cpu) Cpu = cpu;
+            CpuSource = reading.Value is null ? "Waiting / last value" : reading.Source;
         }
-
+        else if (legacy is double cpu)
+        {
+            Cpu = cpu;
+            CpuSource = "CPU time";
+        }
         if (_platform.ReadMemoryPercent() is { } memory) Memory = memory;
     }
+
+    public void Dispose() => _windowsCpu?.Dispose();
 }

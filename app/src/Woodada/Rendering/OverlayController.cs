@@ -49,6 +49,7 @@ internal sealed class OverlayController : IDisposable
     private PixelPitch _pitch = new(0.25, false, null, 0, 0);
     private bool _fullScreenApp;
     private bool _lightBar;
+    private MultiMonitorOverlay? _multi;
 
     public OverlayController(SettingsStore store, StatsStore stats)
     {
@@ -133,6 +134,25 @@ internal sealed class OverlayController : IDisposable
     private void RefreshEnvironment()
     {
         var settings = _store.Current;
+        if (ScreenCatalog.IsAllMonitors(settings.MonitorDeviceName))
+        {
+            if (_multi is null)
+            {
+                _window.HideOverlay();
+                _yarn.Step(0, Array.Empty<RunnerInstance>(), default);
+                _daku.Step(0, Array.Empty<RunnerInstance>(), default);
+                foreach (var r in _runners) r.ResetPlacement();
+                _multi = new MultiMonitorOverlay(_platform, _stats);
+            }
+            _multi.Refresh(_window.Screens, settings, NeedsLayeredWindow(settings), SafeIsBarLight());
+            return;
+        }
+        if (_multi is not null)
+        {
+            _multi.Dispose();
+            _multi = null;
+            foreach (var r in _runners) r.ResetPlacement();
+        }
         _screen = ScreenCatalog.Resolve(_window.Screens, settings.MonitorDeviceName);
         if (_screen is not { } screen)
         {
@@ -149,6 +169,11 @@ internal sealed class OverlayController : IDisposable
     private void RefreshFullScreen()
     {
         var settings = _store.Current;
+        if (_multi is not null)
+        {
+            _multi.RefreshFullScreen(settings);
+            return;
+        }
         _fullScreenApp = _screen is { } screen && settings.HideInFullScreen && _platform.CanDetectFullScreen
             && _platform.IsFullScreenAppActive(screen);
     }
@@ -182,6 +207,20 @@ internal sealed class OverlayController : IDisposable
                 RefreshFullScreen();
                 _fullScreenAcc = 0;
             }
+        }
+
+        if (_multi is not null)
+        {
+            bool visible = _multi.Step(dt, now, _runners, Sampler);
+            if (visible) _stats.AddFish(_fish.Advance(dt, Sampler));
+            _stats.SaveIfDue();
+            _topmostAcc += dt;
+            if (_topmostAcc >= TopmostInterval)
+            {
+                _multi.BringToTop();
+                _topmostAcc = 0;
+            }
+            return;
         }
 
         if (_runners.Count == 0 || _fullScreenApp || _runway.Width <= 0)
@@ -246,6 +285,8 @@ internal sealed class OverlayController : IDisposable
         _foregroundWatch.Dispose();
         _window.Screens.Changed -= OnDisplayChanged;
         _timer.Stop();
+        Sampler.Dispose();
+        _multi?.Dispose();
         _stats.Save();
         _window.Close();
     }

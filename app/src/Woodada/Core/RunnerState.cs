@@ -18,6 +18,16 @@ public sealed class RunnerState
     /// <summary>0~1. 스프라이트가 보폭·몸 기울기를 키우는 데 쓴다.</summary>
     public double Intensity { get; private set; }
 
+    /// <summary>Apply an already resolved multi-monitor step without reflecting at internal edges.</summary>
+    internal void ApplyRouteStep(RoutePosition position, double dt, double usagePercent, SpeedProfile profile)
+    {
+        X = position.X;
+        Direction = position.Direction;
+        Intensity = Math.Clamp(usagePercent / 100.0, 0, 1);
+        Speed = profile.SpeedAt(usagePercent);
+        GaitPhase = (GaitPhase + Speed * dt / Math.Max(1, profile.BodyWidth) * profile.StridesPerBody) % 1.0;
+    }
+
     /// <returns>이번에 실제로 달린 거리(px). 벽에서 돌아선 구간도 포함하고, 제자리 달리기는 0이다.</returns>
     public double Advance(double dt, double usagePercent, TrackBounds track, SpeedProfile profile)
     {

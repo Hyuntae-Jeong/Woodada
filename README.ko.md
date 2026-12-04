@@ -4,40 +4,88 @@
 
 <img src="app/docs/icon.png" alt="Woodada 아이콘" width="128" height="128">
 
-<h1><b>Woodada</b></h1>
+<h1>Woodada Multi-Monitor</h1>
 
-**작업표시줄 위를 우다다 달리는 고양이**
+**모든 모니터를 자유롭게, 우다다 달리는 고양이**
 
-컴퓨터가 바쁠수록 고양이도 더 빨리 달려요.
+컴퓨터가 바쁠수록 고양이도 더 빨리 달려요. 이제 연결된 모든 모니터를 넘나들어요.
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-12%2B-000000?logo=apple&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
 
-<br>
-<img src="app/docs/demo.gif" alt="작업표시줄 위를 달리는 Woodada 고양이" width="100%">
+[Hyuntae Jeong의 Woodada](https://github.com/Hyuntae-Jeong/Woodada)를 기반으로 [mybrainz-git](https://github.com/mybrainz-git)이 개선한 비공식 커뮤니티 포크입니다.
+
+<img src="app/docs/demo.gif" alt="원본 Woodada 작업표시줄 애니메이션" width="100%">
+
+<sub>원본 Woodada 소개 영상입니다. 멀티모니터 개선 모드의 실제 시연 영상은 아닙니다.</sub>
 
 <br><br>
+<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases"><img src="app/docs/download-windows.svg" alt="Windows 배포판 공개 여부 확인" height="64"></a>
 
-<!-- 앱 아이콘처럼 왼쪽 검정(Windows)·오른쪽 크림(macOS) 반반 버튼. 두 링크 사이에 공백이 없어야 한 알약처럼 붙는다. -->
-<a href="https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada.exe"><img src="app/docs/download-windows.svg" alt="Windows용 다운로드" height="64"></a><a href="https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada-mac-arm64.dmg"><img src="app/docs/download-macos.svg" alt="macOS용 다운로드 (Apple 실리콘)" height="64"></a>
-
-인텔 맥은 [여기](https://github.com/Hyuntae-Jeong/Woodada/releases/latest/download/Woodada-mac-x64.dmg)에서 받으세요
+[배포판 확인](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) · [소스코드](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [원본 Woodada](https://github.com/Hyuntae-Jeong/Woodada)
 
 </div>
 
-<br>
+> [!NOTE]
+> 현재 개선 기준은 R3입니다. Windows x64 환경을 대상으로 하며, macOS 개선 기능은 구현하거나 검증하지 않았습니다. 실행 파일의 공개 배포는 라이선스 허락 및 배포 검증을 전제로 합니다. 공개 배포판이 없다면 아래 방법으로 로컬 빌드를 이용해 주세요.
+
+## ✨ 이번 포크에서 개선한 기능
+
+### 🖥️ 모든 모니터를 넘나드는 고양이
+
+기존 Woodada는 고양이가 달릴 모니터를 하나 선택하는 방식이었어요. 이 포크에서는 **전체 모니터 모드**를 추가하여 CPU 고양이와 메모리 고양이가 연결된 모니터 전체를 좌우로 왕복할 수 있도록 개선했어요.
+
+- Windows 모니터 번호가 아닌 실제 데스크톱 좌표로 이동 순서를 정해요.
+- 세로·가로 혼합 배치, 음수 좌표, 서로 다른 화면 높이에 대응해요.
+- 같은 고양이가 다음 모니터로 이동하고 전체 경로의 양쪽 끝에서만 방향을 바꿔요.
+- 기존 단일 모니터 모드, 화면별 이동 거리 계산, 전체 화면 앱 숨김 기능을 유지해요.
+- 모니터 연결 상태가 바뀌면 이동 경로를 갱신해요.
+
+```text
+ [모니터 4] ↔ [모니터 3] ↔ [모니터 1] ↔ [모니터 2]
+     가장 왼쪽                            가장 오른쪽
+```
+
+세로 모니터 2대와 가로 모니터 2대의 실제 환경에서 동작을 확인했어요. 작업표시줄 높이가 다르면 다음 화면의 이동 경로로 고양이를 넘기며, 높이 차이를 연속적인 점프 애니메이션으로 표현하지는 않아요.
+
+<p align="center">
+  <img src="app/docs/settings-multimonitor.png" alt="Woodada Multi-Monitor 일반 설정에서 전체 모니터 모드와 개별 모니터 4대를 선택할 수 있는 화면" width="691"><br>
+  <sub>실제 R3 설정 화면: 일반 → 달릴 모니터 → 전체 모니터 (좌↔우 왕복). 기존처럼 개별 모니터도 선택할 수 있어요.</sub>
+</p>
+
+### ⚡ Windows CPU 사용률 측정 개선
+
+기존 `GetSystemTimes` 기반 CPU 시간 비율에 더해 Windows **PDH(Performance Data Helper)** API의 `Processor Information(_Total)`에 있는 `% Processor Utility` 성능 카운터를 우선 사용해요.
+
+- R3 기본값은 Processor Utility이며, Processor Time도 선택할 수 있어요.
+- 영문 카운터 경로를 사용하므로 한글 Windows에서도 현지화된 카운터 이름을 따로 찾을 필요가 없어요.
+- 우선 카운터 측정에 실패하면 다른 PDH 카운터, 그다음 `GetSystemTimes`로 대체하고 PDH 쿼리 실패 시 재연결을 시도해요.
+- 트레이 툴팁에서 현재 CPU 측정 방식을 확인할 수 있고, 고양이에 전달하는 사용률은 0~100%로 제한해요.
+- 기존 이동 속도 공식, 메모리 측정 및 보상 계산은 그대로 유지해요.
+
+개발자의 Windows 11 노트북(AMD Ryzen 7 PRO 4750U, 8코어 / 16스레드)에서 30회 측정한 결과, PDH Processor Time 평균은 1.50%, Processor Utility 평균은 28.43%였어요. Utility로 전환한 후 실제 고양이의 느린 이동 문제가 해결된 것을 확인했어요. 이는 특정 PC에서의 측정 결과이며 모든 Windows 버전에서 작업 관리자와 정확히 같은 값을 보장하는 것은 아니에요.
+
+| 기능 | 원본 Woodada | Multi-Monitor R3 |
+|---|---|---|
+| 모니터 선택 | 개별 모니터 | 개별 또는 전체 모니터 |
+| 이동 범위 | 단일 화면 | 전체 화면 좌우 왕복 |
+| Windows CPU 측정 | GetSystemTimes | PDH Utility / Time, 기존 방식 대체 |
+| 트레이 CPU 측정 방식 표시 | — | 지원 |
+| 메모리 고양이·꾸미기·보상 | 지원 | 유지 |
+| 기존 사용자 데이터 | `%APPDATA%\Woodada` | 동일한 경로 사용 |
+| 자동 업데이트 | 공식 배포판 지원 | 로컬 `0.0.0` 빌드에서는 비활성화 |
 
 ## 🐈 이런 앱이에요
 
-- 🏃 **바쁠수록 빨라지는 고양이** — CPU 고양이와 메모리 고양이가 작업표시줄(맥은 독) 위를 왔다 갔다 달려요.
-- 🐟 **달린 만큼 생선** — 고양이가 달리면 생선이 쌓이고, 생선으로 새 색과 새 친구를 데려와요.
+- 🏃 **바쁠수록 빨라지는 고양이** — CPU 고양이와 메모리 고양이가 사용률에 따라 작업표시줄 위를 달려요.
+- 🐟 **달린 만큼 생선** — 달릴수록 생선이 쌓이고 새 색과 새 친구를 데려올 수 있어요.
 - 🎨 **내 맘대로 꾸미기** — 고양이마다 색 20가지 중에 고르고, 크기도 바꿀 수 있어요.
 - 🎰 **냥뽑기** — 생선을 모아 특별한 고양이를 뽑아 보세요.
-- 📏 **오늘 몇 km 달렸을까** — 모니터 실제 크기로 계산해 "오늘 1.2 km 달렸어요"처럼 알려 줘요.
-- 🪶 **방해하지 않아요** — 고양이 위를 클릭해도 아래 창이 그대로 눌리고, 게임·발표처럼 전체 화면일 땐 알아서 숨어요. 원하면 스크린샷·화면 공유에서도 빠져요.
-- 🔄 **알아서 최신 버전** — 새 버전이 나오면 스스로 업데이트해요.
+- 📏 **오늘 몇 km 달렸을까** — 모니터의 실제 픽셀 크기를 기준으로 거리를 계산하고, 확인할 수 없으면 추정값을 사용해요.
+- 🪶 **방해하지 않아요** — 클릭 통과, 전체 화면 앱 숨김, 화면 캡처 제외 옵션을 유지해요.
 
 <p align="center">
-  <img src="app/docs/settings.png" alt="Woodada 설정 창 — 고양이 색과 스페셜 스킨 고르기" width="600">
+  <img src="app/docs/settings.png" alt="원본 Woodada 설정 창" width="600"><br>
+  <sub>원본 설정 화면입니다. R3에는 달릴 모니터 목록에 전체 모니터 항목이 추가됩니다.</sub>
 </p>
 
 ### 🎰 냥뽑기에서 만날 수 있는 고양이
@@ -51,87 +99,96 @@
 | ★★★ | **다꾸냥** | 스티커 모습으로 달리며 지나간 자리에 스티커를 붙여요. 바쁠수록 자주 붙여요 |
 | ★★★★ | **글리치냥** | 가끔 화면이 고장 난 것처럼 지지직거려요 |
 
-닥스훈트와 토끼도 곧 함께 달릴 예정이에요. 🐕 🐇
+원본 프로젝트에는 닥스훈트와 토끼 그림도 포함되어 있어요. 🐕 🐇
 
-<br>
+> 스페셜 스킨은 원본 프로젝트에서 이어받은 기능으로 별도 라이선스가 적용됩니다. 이 포크는 해당 디자인의 저작권을 주장하지 않습니다.
 
-## 📥 설치
+## 📥 시작하기
 
-### Windows
+### Windows x64
 
-1. 위의 **Windows** 버튼으로 `Woodada.exe`를 받아요.
-2. 바탕 화면처럼 편한 곳에 두고 더블클릭하면 끝! 따로 설치할 건 없어요.
-3. 작업표시줄에 고양이가 나타나요. 오른쪽 아래 트레이의 고양이 아이콘을 누르면 설정이 열려요.
-
-> [!TIP]
-> "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요.
-> `Program Files`처럼 권한이 필요한 폴더에 두면 자동 업데이트가 되지 않아요.
-
-### macOS
-
-1. 위의 **macOS** 버튼으로 `.dmg`를 받아요. (인텔 맥은 버튼 아래 링크)
-2. `.dmg`를 열고 Woodada를 응용 프로그램 폴더로 끌어다 놓아요.
-3. 실행하면 독 위에 고양이가 나타나요. 메뉴 막대의 고양이 아이콘으로 설정을 열 수 있어요.
+1. 이 포크의 [Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) 페이지를 확인해 주세요. 허가된 실행 파일이 공개되지 않았다면 아래 로컬 빌드 방법을 이용해 주세요.
+2. 기존 Woodada가 실행 중이면 시스템 트레이 메뉴에서 종료해요.
+3. `Woodada.exe`를 사용하기 편한 폴더에 두고 실행해요. 독립 실행형 빌드에는 .NET 런타임이 포함돼요.
+4. 시스템 트레이의 고양이 아이콘을 눌러 설정을 열어요.
+5. **일반 → 달릴 모니터 → 전체 모니터 (좌↔우 왕복)**를 선택해요. 개별 모니터를 선택하면 기존 방식으로 달려요.
 
 > [!TIP]
-> 처음 열 때 "확인되지 않은 개발자" 경고가 뜨면 **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누르세요. 한 번만 하면 돼요.
+> Windows **설정 → 시스템 → 디스플레이**에서 모니터 배치를 먼저 맞춰 주세요. 고양이는 표시 번호가 아닌 실제 좌표를 따라 이동해요. 서명되지 않은 빌드에 Windows 보안 경고가 표시되면 출처와 무결성을 확인한 후 실행 여부를 결정하세요.
 
-<br>
+### CPU 측정 방식 변경
+
+`cpu_mode.txt` 파일이 없거나 비어 있거나 잘못된 값이면 기본적으로 Utility를 사용해요. 직접 선택하려면 Woodada를 종료하고 `Woodada.exe`와 같은 폴더에 `cpu_mode.txt`를 만든 뒤 `utility` 또는 `time`을 한 줄로 저장하고 다시 실행하면 돼요. 트레이 아이콘에 마우스를 올리면 현재 측정 방식을 확인할 수 있어요. 측정 주기와 지표 차이로 작업 관리자의 순간값과 다를 수 있어요.
+
+## 🛠️ 소스코드에서 빌드하기
+
+Git과 .NET 9 SDK가 설치된 Windows PowerShell에서 아래 명령을 실행해 주세요. 현재 R3의 대상 프레임워크는 `net9.0`이며, 체크아웃한 소스에 R3 변경사항이 적용되어 있어야 합니다.
+
+```powershell
+git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
+cd Woodada-MultiMonitor
+
+dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
+```
+
+결과 파일: `dist/Woodada.exe`. 원본 공식 배포판으로 자동 업데이트되지 않도록 로컬 빌드에서는 `Version=0.0.0`을 유지합니다. 현재 R3 기준은 .NET 9이며, 지원 중인 LTS 버전으로의 전환과 공개 배포는 별도 작업입니다.
+
+### 테스트
+
+```powershell
+dotnet run --project app/tests/Woodada.RouteTests/Woodada.RouteTests.csproj -c Release
+dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Release
+```
+
+R3 소스에는 이동 경로 및 CPU 측정 테스트가 추가되어 있습니다. Windows 11의 실제 4모니터 환경에서 수동 동작을 확인했으며, 다른 하드웨어·화면 배치·Windows 버전에 대해서는 추가 검증이 필요합니다.
 
 ## 💬 자주 묻는 질문
 
 <details>
-<summary><b>컴퓨터 켤 때 같이 켜지게 할 수 있나요?</b></summary>
+<summary><b>컴퓨터를 켤 때 같이 켜지게 할 수 있나요?</b></summary>
 
-<br>
-
-네. 트레이(맥은 메뉴 막대) 아이콘 메뉴에서 **Windows 시작 시 실행**(맥은 **로그인 시 실행**)을 켜 주세요.
+네. 트레이 아이콘 메뉴에서 **Windows 시작 시 실행**을 켜 주세요. 실행 파일을 옮겼다면 새 위치에서 이 설정을 갱신해 주세요.
 </details>
 
 <details>
 <summary><b>업데이트는 어떻게 하나요?</b></summary>
 
-<br>
-
-할 필요 없어요. 앱이 켜질 때마다 새 버전을 확인해서 알아서 바꿔 끼워요.
+R3 로컬 빌드에서는 원본 자동 업데이트를 비활성화했어요. 이 포크의 변경 내용을 확인하고 기존 앱을 종료한 뒤 검증된 새 실행 파일로 교체해 주세요. 원본 공식 배포판에는 이 포크의 개선 사항이 포함되어 있다고 가정하면 안 돼요.
 </details>
 
 <details>
-<summary><b>모니터가 여러 대인데요?</b></summary>
+<summary><b>기존 고양이와 생선, 달린 기록은 유지되나요?</b></summary>
 
-<br>
-
-설정의 **일반** 탭에서 고양이가 달릴 모니터를 고를 수 있어요. 작업표시줄이 위·아래·왼쪽·오른쪽 어디에 있어도 따라 달려요.
+Release 빌드는 원본과 동일한 `%APPDATA%\Woodada` 폴더를 사용해요. 버전을 변경하기 전에 해당 폴더를 백업하는 것을 권장해요. 원본과 이 포크는 Release 빌드의 중복 실행 잠금도 공유하므로 한쪽을 종료한 후 다른 쪽을 실행해 주세요.
 </details>
 
 <details>
-<summary><b>macOS에서 독을 숨겨 뒀어요.</b></summary>
+<summary><b>macOS도 지원하나요?</b></summary>
 
-<br>
-
-독이 숨어 있거나 옆에 있으면 화면 바닥을 따라 달려요.
+원본 프로젝트는 macOS를 지원하지만 이 포크의 전체 모니터 모드와 PDH 개선은 Windows 전용이에요. 공식 macOS 배포판은 [원본 프로젝트 Releases](https://github.com/Hyuntae-Jeong/Woodada/releases)에서 확인해 주세요.
 </details>
 
 <details>
 <summary><b>지우고 싶어요.</b></summary>
 
-<br>
-
-- **Windows** — 트레이 아이콘에서 종료한 뒤 `Woodada.exe`를 지우세요. 기록까지 지우려면 `%APPDATA%\Woodada` 폴더도 지우면 돼요.
-- **macOS** — 메뉴 막대 아이콘에서 종료한 뒤 응용 프로그램 폴더의 Woodada를 휴지통에 버리세요. 기록은 `~/Library/Application Support/Woodada`에 있어요.
+Windows 시작 시 실행 옵션을 사용 중이면 해제하고, 트레이에서 앱을 종료한 뒤 실행 파일을 지우면 돼요. `%APPDATA%\Woodada`는 원본 Release 빌드와 공유하는 폴더이므로 설정, 생선, 이동 기록까지 모두 지울 때만 삭제하세요.
 </details>
-
-<br>
 
 ## 🙏 크레딧
 
-고양이 그림은 [RunCat365](https://github.com/runcat-dev/RunCat365)(runcat-dev, Apache License 2.0)에서 가져왔어요.
-닥스훈트와 토끼는 고양이 그림체에 맞춰 직접 그렸어요.
-냥뽑기 스페셜 스킨(플래시, 유령, 글리치, 털실, 다꾸, 얼음, 줄줄이, 네온, 포탈)은 이 고양이 그림 위에 직접 디자인한 효과를 입힌 거예요.
+- **원본 애플리케이션, UI 및 스페셜 스킨 연출:** [Hyuntae Jeong / Woodada](https://github.com/Hyuntae-Jeong/Woodada)
+- **멀티모니터 이동 및 Windows CPU 측정 개선:** [mybrainz-git](https://github.com/mybrainz-git)
+- **고양이 스프라이트:** [RunCat365](https://github.com/runcat-dev/RunCat365)(runcat-dev, Apache License 2.0)
+- **닥스훈트와 토끼 스프라이트:** 원본 Woodada 프로젝트에서 고양이 그림체에 맞춰 제작
+
+좋은 프로그램을 개발하고 공개하여 이번 개선 작업이 가능하도록 해 주신 원작자에게 감사드립니다.
 
 ## 📄 라이선스
 
-Woodada는 [MIT License](LICENSE)로 배포하는 무료 오픈소스예요. 단, 아래 두 가지는 따로예요.
+원본 MIT 라이선스와 에셋별 별도 저작권 고지는 그대로 유지됩니다. 이 프로젝트는 원본 Woodada의 공식 배포판이 아닌 비공식 포크입니다.
 
-- **고양이 그림**은 원본 라이선스(Apache License 2.0, [`app/src/Woodada/Assets/RunCat/LICENSE`](app/src/Woodada/Assets/RunCat/LICENSE))를 따라요.
-- **냥뽑기 스페셜 스킨 디자인**은 MIT License 적용 대상이 아니에요. 공식 배포판에서 쓰는 건 자유지만, 다른 제품에 가져다 쓰거나 고쳐서 배포하려면 허락이 필요해요. 대상 파일과 조건은 [`app/src/Woodada/Sprites/Skins/LICENSE`](app/src/Woodada/Sprites/Skins/LICENSE)에 있어요.
+- **일반 소스코드:** [MIT License](LICENSE)
+- **고양이 스프라이트:** [Apache License 2.0](app/src/Woodada/Assets/RunCat/LICENSE)
+- **스페셜 스킨 디자인 및 적용 대상 연출:** [별도 저작권 고지](app/src/Woodada/Sprites/Skins/LICENSE). MIT 적용 대상이 아니며, 해당 고지에서 정한 GitHub 포크, 원본 프로젝트 기여를 위한 Pull Request, Woodada 소개를 위한 화면 캡처·녹화 공유는 허용됩니다. 그 밖의 이용이나 적용 대상 자료의 배포에는 저작권자의 사전 서면 허락이 필요할 수 있습니다. 해당 자료를 포함한 수정 실행 파일은 필요한 허락 없이 공개 배포하지 않습니다.
+
+원본의 모든 저작권 및 라이선스 고지를 유지해 주세요.

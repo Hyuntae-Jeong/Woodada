@@ -59,6 +59,15 @@ public static class ScreenCatalog
 {
     public sealed record MonitorItem(string Key, string Label);
 
+    public const string AllMonitorsKey = "woodada:all-monitors";
+
+    public static bool IsAllMonitors(string? key) => OperatingSystem.IsWindows() && key == AllMonitorsKey;
+
+    /// <summary>Use geometry, not Windows display numbers or enumeration order.</summary>
+    public static IEnumerable<Screen> Ordered(Screens screens) => screens.All
+        .OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y)
+        .ThenBy(s => PlatformServices.Current.ScreenKey(s), StringComparer.Ordinal);
+
     /// <summary>저장된 모니터. 지금 연결돼 있지 않으면 주 모니터로 대체한다.</summary>
     public static Screen? Resolve(Screens screens, string? key)
     {
@@ -70,16 +79,21 @@ public static class ScreenCatalog
     {
         var p = PlatformServices.Current;
         // 화면 배치 순서(왼쪽→오른쪽)대로 번호를 붙여야 사용자가 보는 배치와 맞는다.
-        return screens.All
-            .OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y)
+        var items = Ordered(screens)
             .Select((s, i) =>
             {
                 var tags = new List<string>();
                 if (s.IsPrimary) tags.Add(Loc.T("주 모니터", "main"));
                 if (!p.FindBar(s).HasBar) tags.Add(Loc.T($"{p.BarName} 없음 → 화면 아래", $"no {p.BarName} → bottom of screen"));
                 string suffix = tags.Count > 0 ? $" ({string.Join(", ", tags)})" : "";
-                return new MonitorItem(p.ScreenKey(s), $"{Loc.T("모니터", "Monitor")} {i + 1} — {s.Bounds.Width}×{s.Bounds.Height}{suffix}");
+                string label = OperatingSystem.IsWindows()
+                    ? Loc.T($"왼쪽부터 {i + 1}번째 모니터", $"Monitor {i + 1} from left")
+                    : $"{Loc.T("모니터", "Monitor")} {i + 1}";
+                return new MonitorItem(p.ScreenKey(s), $"{label} — {s.Bounds.Width}×{s.Bounds.Height}{suffix}");
             })
             .ToList();
+        if (OperatingSystem.IsWindows() && items.Count > 0)
+            items.Insert(0, new MonitorItem(AllMonitorsKey, Loc.T("전체 모니터 (좌↔우 왕복)", "All monitors (left ↔ right)")));
+        return items;
     }
 }
