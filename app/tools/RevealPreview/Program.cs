@@ -45,8 +45,16 @@ internal sealed class PreviewApp : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? Array.Empty<string>();
-            int shot = Array.IndexOf(args, "--shot");
-            if (shot >= 0 && shot + 1 < args.Length)
+            int shot = Array.IndexOf(args, "--shot"), video = Array.IndexOf(args, "--video");
+            if (video >= 0 && video + 2 < args.Length)
+            {
+                // --video 폴더 이름 [초] [배율]: 홍보 영상용으로 한 장면을 1/30초씩 이어 진행하며 프레임을 모두 뜬다.
+                Shots.Video(args[video + 1], args[video + 2],
+                    video + 3 < args.Length ? double.Parse(args[video + 3], System.Globalization.CultureInfo.InvariantCulture) : 9,
+                    video + 4 < args.Length ? double.Parse(args[video + 4], System.Globalization.CultureInfo.InvariantCulture) : 2);
+                Environment.Exit(0);
+            }
+            else if (shot >= 0 && shot + 1 < args.Length)
             {
                 Shots.Run(args[shot + 1], shot + 2 < args.Length ? args[shot + 2] : null);
                 Environment.Exit(0);
@@ -212,6 +220,29 @@ internal static class Shots
                 rtb.Render(scene);
                 rtb.Save(Path.Combine(folder, $"c{i + 1}_{t:0.00}.png"));
             }
+        }
+    }
+
+    /// <summary>
+    /// 홍보 영상용 프레임: 이름이 든 첫 연출 하나를 처음부터 1/30초씩 이어 진행하며 f0000.png… 로 뜬다.
+    /// 장면을 scale배 크기에 놓아서 고양이 그림도 그 해상도로 그린다(작게 그려 키우지 않는다). 생선은 넉넉해서 "데려오러 가기" 버튼이 뜬다.
+    /// </summary>
+    public static void Video(string folder, string name, double seconds, double scale)
+    {
+        Directory.CreateDirectory(folder);
+        var pick = Candidates.All.First(c => c.Name.Contains(name));
+        var scene = pick.Make();
+        scene.Fish = 1240;
+        var size = new Size(SkinReveal.DesignWidth * scale, SkinReveal.DesignHeight * scale);
+        scene.Measure(size);
+        scene.Arrange(new Rect(size));
+        int frames = (int)Math.Round(seconds * 30);
+        for (int k = 0; k < frames; k++)
+        {
+            if (k > 0) { scene.Step(1 / 60.0); scene.Step(1 / 60.0); }
+            using var rtb = new RenderTargetBitmap(new PixelSize((int)size.Width, (int)size.Height), new Vector(96, 96));
+            rtb.Render(scene);
+            rtb.Save(Path.Combine(folder, $"f{k:0000}.png"));
         }
     }
 }

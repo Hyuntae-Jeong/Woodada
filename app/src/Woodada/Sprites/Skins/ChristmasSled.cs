@@ -146,6 +146,7 @@ public sealed class SledTeam
         ride.Riding = true;
         ride.RideDir = Dir;
         ride.RideV = Speed;
+        ride.RideHeight = h;
         var mouth = new Point(-44 + 18 * Math.Sin(SackAngle), -34 - 18 * Math.Cos(SackAngle));
         ride.RideMouth = new Point(SledX + Dir * mouth.X * u, SledY + mouth.Y * u);
         deer.Christmas.Rise = DeerRise;

@@ -1379,7 +1379,7 @@
     st.kick = 1;
     xAdd(st, {
       kind: 'gift', x: mouth[0], y: mouth[1], vx: catV - dir * xRand(0.45, 0.85) * h, vy: -xRand(1.6, 2.1) * h, vr: -dir * xRand(2, 4),
-      s: h * xRand(0.13, 0.16), gift: Math.floor(Math.random() * XMAS.gifts.length), bounces: 0,
+      s: h * xRand(0.28, 0.32), gift: Math.floor(Math.random() * XMAS.gifts.length), bounces: 0,
     });
   }
   // 바닥에 떨어진 선물이 열린다: 뚜껑이 튀고, 색종이가 터지고, 반짝이가 오르고, 빛이 퍼진다.

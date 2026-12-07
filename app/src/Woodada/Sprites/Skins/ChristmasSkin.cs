@@ -42,6 +42,8 @@ public sealed class ChristmasState
     internal Point RideMouth;
     internal int RideDir = 1;
     internal double RideV;
+    /// <summary>썰매 한 벌의 키(px, 루돌프냥 몸 키). 썰매에서 던진 선물은 산타냥 혼자 키가 아니라 이 키에 맞춘다.</summary>
+    internal double RideHeight;
     /// <summary>썰매가 하늘로 뜬 높이(px, 위가 +). 루돌프냥 음표가 떠 있는 방울에서 나오고, 앞길 빛이 진짜 바닥까지 닿게 한다.</summary>
     internal double Rise;
 
@@ -56,7 +58,7 @@ public sealed class ChristmasState
     internal void LeaveSled()
     {
         Riding = false;
-        Rise = RideV = 0;
+        Rise = RideV = RideHeight = 0;
     }
 
     /// <summary>러너가 다른 모니터로 옮겨져 새 자리에서 출발할 때. 남은 선물·음표가 엉뚱한 곳에 그려지지 않게 비운다.</summary>
@@ -126,6 +128,8 @@ internal static partial class ChristmasSkin
     private const double DemoStep = 4;
     /// <summary>시연 때 산타냥이 선물을 던지는 간격(초).</summary>
     private const double DemoGiftEvery = 2.4;
+    /// <summary>던진 선물 상자 한 변(몸 키에 대한 비율). 작업표시줄에서도 잘 보이게 키웠다(0.13~0.16 → 0.28~0.32).</summary>
+    private const double GiftMin = 0.28, GiftMax = 0.32;
 
     /// <summary>모자·던져 올린 선물(산타냥), 뿔·떠오르는 음표(루돌프냥)가 잘리지 않을 여유(화면 단위).</summary>
     public static int Headroom(RunnerSkin skin, int height) =>
@@ -178,7 +182,8 @@ internal static partial class ChristmasSkin
         }
         state.Kick = Math.Max(0, state.Kick - dt * 4);
 
-        double h = body.Height;
+        // 썰매에 타 있으면 선물·색종이 크기와 무게는 썰매 한 벌 키를 따른다. 산타냥이 루돌프냥보다 작아도 썰매에 걸맞게 보이게.
+        double h = state.Riding && state.RideHeight > 0 ? state.RideHeight : body.Height;
         var pose = new RunnerPose(runner.Direction, runner.GaitPhase, runner.Intensity);
         var a = sprite.AnchorsFor(pose) ?? SpriteAnchors.Guess(body.Width * CatHeight / body.Height, CatHeight);
         var f = new FrameSpace(runner.X, body, a, runner.Direction);
@@ -264,7 +269,7 @@ internal static partial class ChristmasSkin
         {
             Kind = BitKind.Gift, X = mouth.X, Y = mouth.Y,
             Vx = catV - dir * Rand(0.45, 0.85) * h, Vy = -Rand(1.6, 2.1) * h, Vr = -dir * Rand(2, 4),
-            S = h * Rand(0.13, 0.16), Gift = Random.Shared.Next(Gifts.Length),
+            S = h * Rand(GiftMin, GiftMax), Gift = Random.Shared.Next(Gifts.Length),
         });
     }
 
