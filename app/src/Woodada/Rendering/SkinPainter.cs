@@ -29,6 +29,18 @@ internal enum FrameLayer
     DakuSticker,
     /// <summary>천사악마냥 몸 뒤에 깔리는 빛줄기·떨어진 부품·불씨. Box는 떠오르기 전 몸 자리다.</summary>
     AngelDevilBits,
+    /// <summary>산타냥이 던진 선물·뚜껑·색종이처럼 몸 뒤에 깔리는 입자. Box는 몸 자리다.</summary>
+    ChristmasBack,
+    /// <summary>선물이 열릴 때 오르는 반짝이, 루돌프냥 방울 음표처럼 몸 앞에 오는 입자. Box는 몸 자리다.</summary>
+    ChristmasFront,
+    /// <summary>썰매 날 뒤 눈가루·하늘을 날 때 반짝이. Box는 왼쪽이 썰매 가운데인 바닥 상자다.</summary>
+    SledFlecks,
+    /// <summary>썰매 뒤에 실린 자루. Box는 썰매 상자다.</summary>
+    SledLoad,
+    /// <summary>썰매에 앉은 산타냥. 썰매 몸통 아래로 내려간 다리는 잘라 낸다. Box는 산타냥 몸 자리다.</summary>
+    SledRider,
+    /// <summary>썰매 몸통·날과 고삐. Box는 썰매 상자고, Aim이 고삐 끝(루돌프냥 목)이다.</summary>
+    SledBody,
 }
 
 /// <summary>
@@ -53,12 +65,16 @@ internal enum FrameLayer
 /// <param name="Yarn">털실냥 털실. 털실 레이어가 높이·실 꼬리·찰 때 튄 선을 읽는다.</param>
 /// <param name="Sticker">다꾸냥 스티커. 붙고 떨어지는 때와 그림을 읽는다.</param>
 /// <param name="AngelDevil">천사악마냥 상태. 몸은 변신 진행을, 입자 레이어는 입자를 읽는다.</param>
+/// <param name="Christmas">산타냥·루돌프냥 상태. 몸은 자루 출렁임·코 밝기를, 입자 레이어는 선물·음표를 읽는다.</param>
+/// <param name="Sled">썰매(루돌프냥이 끌고 산타냥이 탄다). 눈가루·반짝이와 자루 기울기를 읽는다.</param>
+/// <param name="Aim">썰매 고삐 끝. Box 왼쪽 위에서 Box 키를 1로 잰 자리라 오버레이가 Box를 논리 단위로 바꿔도 그대로 맞는다.</param>
 internal readonly record struct RunnerFrame(IRunnerSprite Sprite, Rect Box, RunnerPose Pose, Color Color,
     RunnerSkin Skin = RunnerSkin.None, bool LightBackground = false,
     FrameLayer Layer = FrameLayer.Body, double Opacity = 1, double Usage = 0, double Seconds = 0, double Phase = 0,
     GlitchShape? Glitch = null, IceState? Frost = null, double OriginX = 0,
     PortalState? Portal = null, int PortalIndex = 0, double ShotDx = 0, bool Passing = false, double Cut = double.NaN, int Keep = 0,
-    YarnBall? Yarn = null, DakuSticker? Sticker = null, AngelDevilState? AngelDevil = null);
+    YarnBall? Yarn = null, DakuSticker? Sticker = null, AngelDevilState? AngelDevil = null, ChristmasState? Christmas = null,
+    SledTeam? Sled = null, Vector Aim = default);
 
 /// <summary>
 /// 러너 한 마리를 스킨까지 입혀 그릴 것들(불꽃 줄기 · 잔상 · 서리 · 새끼 · 몸)로 풀고, 그린다.
@@ -124,7 +140,67 @@ internal static class SkinPainter
                 Usage: r.Usage, AngelDevil: state));
             return;
         }
+        if (skin is RunnerSkin.Santa or RunnerSkin.Rudolph)
+        {
+            // 입자는 트랙 좌표로 기억해서, 지금 몸 자리를 적어 두고 그 상자에 맞춰 그린다.
+            var state = r.Christmas;
+            state.BodyX = r.State.X;
+            state.BodyHeight = size.Height;
+            frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground, Layer: FrameLayer.ChristmasBack, Christmas: state));
+            frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground, Christmas: state));
+            frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground, Layer: FrameLayer.ChristmasFront, Christmas: state));
+            return;
+        }
         frames.Add(new RunnerFrame(r.Sprite, box, pose, color, skin, lightBackground, Glitch: glitch));
+    }
+
+    /// <summary>
+    /// 썰매: 루돌프냥이 앞에서 끌고 산타냥이 탄다(SledTeam). 두 러너를 한꺼번에 넣으니 둘은 AddRunner로 따로 넣지 않는다.
+    /// 눈가루·반짝이 → 선물 → 썰매에 실린 자루 → 산타냥 → 썰매·고삐 → 루돌프냥 → 몸 앞 입자(반짝이·음표) 순서로 쌓는다.
+    /// </summary>
+    public static void AddSled(List<RunnerFrame> frames, SledTeam team, double originX, double floorY, bool lightBackground)
+    {
+        if (team.Deer is not { } deer || team.Santa is not { } santa) return;
+        double h = team.Height, u = team.Unit;
+        var deerSize = deer.BodySize;
+        var deerColor = ColorUtil.Parse(deer.Config.Color, Colors.Orange);
+        var santaColor = ColorUtil.Parse(santa.Config.Color, Colors.Orange);
+        var deerPose = new RunnerPose(deer.State.Direction, deer.State.GaitPhase, deer.State.Intensity);
+        // 썰매에 앉은 산타냥은 다리를 모은 가운데 프레임으로 고정한다.
+        var santaPose = new RunnerPose(team.Dir, 0.5, santa.State.Intensity);
+
+        var deerFloor = new Rect(deer.State.X - originX, floorY - deerSize.Height, deerSize.Width, deerSize.Height);
+        var santaFloor = new Rect(team.SantaX - originX, floorY - h, team.SantaSize.Width, h);
+        var deerBox = deerFloor.Translate(new Vector(0, -team.DeerRise));
+        // 산타냥은 썰매 날보다 8칸 위에 앉는다(썰매 몸통이 다리를 가린다).
+        var santaBox = santaFloor.Translate(new Vector(0, team.SledY - 8 * u));
+        double sledBottom = floorY + team.SledY;
+        var sledBox = new Rect(team.SledX - originX - ChristmasSkin.SledHalfWidth * u, sledBottom - ChristmasSkin.SledBoxHeight * u,
+            ChristmasSkin.SledHalfWidth * 2 * u, ChristmasSkin.SledBoxHeight * u);
+        var fleckBox = new Rect(team.SledX - originX, floorY - h, h, h);
+
+        // 입자는 트랙 좌표로 기억해서, 지금 몸 자리를 적어 두고 그 상자에 맞춰 그린다(산타냥은 썰매에 앉은 자리).
+        var deerState = deer.Christmas;
+        deerState.BodyX = deer.State.X;
+        deerState.BodyHeight = deerSize.Height;
+        var santaState = santa.Christmas;
+        santaState.BodyX = team.SantaX;
+        santaState.BodyHeight = h;
+
+        var anchors = deer.Sprite.AnchorsFor(deerPose)
+                      ?? SpriteAnchors.Guess(deerSize.Width * AngelDevilSkin.CatHeight / deerSize.Height, AngelDevilSkin.CatHeight);
+        var reinsEnd = ChristmasSkin.ReinsEnd(deerBox, deerPose, anchors);
+        var aim = new Vector((reinsEnd.X - sledBox.X) / sledBox.Height, (reinsEnd.Y - sledBox.Y) / sledBox.Height);
+
+        frames.Add(new RunnerFrame(deer.Sprite, fleckBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.SledFlecks, Sled: team));
+        frames.Add(new RunnerFrame(santa.Sprite, santaFloor, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.ChristmasBack, Christmas: santaState));
+        frames.Add(new RunnerFrame(deer.Sprite, deerFloor, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.ChristmasBack, Christmas: deerState));
+        frames.Add(new RunnerFrame(santa.Sprite, sledBox, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.SledLoad, Christmas: santaState, Sled: team));
+        frames.Add(new RunnerFrame(santa.Sprite, santaBox, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.SledRider, Christmas: santaState));
+        frames.Add(new RunnerFrame(deer.Sprite, sledBox, santaPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.SledBody, Aim: aim));
+        frames.Add(new RunnerFrame(deer.Sprite, deerBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Christmas: deerState));
+        frames.Add(new RunnerFrame(santa.Sprite, santaFloor, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.ChristmasFront, Christmas: santaState));
+        frames.Add(new RunnerFrame(deer.Sprite, deerFloor, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.ChristmasFront, Christmas: deerState));
     }
 
     /// <summary>
@@ -308,6 +384,33 @@ internal static class SkinPainter
                     break;
                 case FrameLayer.AngelDevilBits:
                     AngelDevilSkin.DrawBits(ctx, f.Box, f.Pose.Facing, f.AngelDevil!);
+                    break;
+                case FrameLayer.ChristmasBack:
+                    ChristmasSkin.DrawBits(ctx, f.Box, f.Christmas!, front: false);
+                    break;
+                case FrameLayer.ChristmasFront:
+                    ChristmasSkin.DrawBits(ctx, f.Box, f.Christmas!, front: true);
+                    break;
+                case FrameLayer.SledFlecks:
+                    ChristmasSkin.DrawSledFlecks(ctx, f.Box, f.Sled!);
+                    break;
+                case FrameLayer.SledLoad:
+                    ChristmasSkin.DrawSledLoad(ctx, f.Box, f.Pose.Facing, f.Sled!, f.Christmas!);
+                    break;
+                case FrameLayer.SledRider:
+                {
+                    // 썰매 몸통 윗선(앉은 자리보다 4칸 위)까지만 보인다. 위로는 모자가 잘리지 않게 넉넉히 둔다.
+                    var b = f.Box;
+                    double cut = b.Bottom - 4 * b.Height / AngelDevilSkin.CatHeight;
+                    using (ctx.PushClip(new Rect(b.X - b.Width, b.Y - b.Height * 2, b.Width * 3, cut - (b.Y - b.Height * 2))))
+                        f.Sprite.DrawChristmas(ctx, b, f.Pose, f.Color, scaling, f.Skin, f.Christmas!);
+                    break;
+                }
+                case FrameLayer.SledBody:
+                    ChristmasSkin.DrawSled(ctx, f.Box, f.Pose.Facing, f.Box.TopLeft + f.Aim * f.Box.Height);
+                    break;
+                case FrameLayer.Body when f.Christmas is { } christmas:
+                    f.Sprite.DrawChristmas(ctx, f.Box, f.Pose, f.Color, scaling, f.Skin, christmas);
                     break;
                 case FrameLayer.Body when f.Skin == RunnerSkin.AngelDevil && f.AngelDevil is { } angelDevil:
                     f.Sprite.DrawAngelDevil(ctx, f.Box, f.Pose, scaling, angelDevil, f.Usage);

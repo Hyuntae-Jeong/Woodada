@@ -35,6 +35,9 @@ public sealed class Inventory
     /// <summary>냥뽑기 탭을 마지막으로 열어 새 스킨 알림(탭의 빨간 점)을 확인한 때(UTC).</summary>
     public DateTime? GachaTabOpenedAt { get; set; }
 
+    /// <summary>한정 판매 탭을 마지막으로 열어 탭의 빨간 점을 확인한 때(UTC).</summary>
+    public DateTime? LimitedTabOpenedAt { get; set; }
+
     /// <summary>설정 창에서 등장 연출(SkinReveal)을 이미 본 스킨 Id. 한 스킨에 한 번만 보여 준다.</summary>
     public List<string> RevealsShown { get; set; } = new();
 }
@@ -210,7 +213,8 @@ public sealed class RewardStore
     /// <param name="free">개발용: 생선을 쓰지 않는다. 꽝이어도 생선을 돌려주지 않는다(공짜 뽑기로 생선이 늘면 안 되니까).</param>
     public GachaResult? TryPull(RunnerSkin? forced = null, bool free = false)
     {
-        var pool = RewardCatalog.AvailableSkins.Where(s => !OwnsSkin(s.Skin)).ToList();
+        // 한정 판매 스킨은 냥뽑기에서 나오지 않는다(한정 판매 탭에서 산다).
+        var pool = RewardCatalog.GachaSkins.Where(s => !OwnsSkin(s.Skin)).ToList();
         if (pool.Count == 0) return null;
         if (!free && !Spend(RewardCatalog.GachaPrice)) return null;
 
@@ -242,6 +246,40 @@ public sealed class RewardStore
             if (roll < 0) return s;
         }
         return pool[^1];
+    }
+
+    // ───────────────────────── 한정 판매 ─────────────────────────
+
+    /// <summary>
+    /// 판매 기간이면 한정 스킨 하나를 생선 LimitedPrice개로 산다. 덤 색(SkinInfo.BonusColor)이 있고 아직 없으면 그 색도 같이 준다.
+    /// 이미 있거나, 기간이 끝났거나, 생선이 모자라면 false.
+    /// </summary>
+    public bool TryBuyLimitedSkin(RunnerSkin skin)
+    {
+        if (RewardCatalog.LimitedSkins.FirstOrDefault(s => s.Skin == skin) is not { } info || !RewardCatalog.LimitedSaleOpen(DateTime.Now)) return false;
+        if (OwnsSkin(skin) || !Spend(RewardCatalog.LimitedPrice)) return false;
+        Current.Skins.Add(RunnerSkins.ToId(skin)!);
+        if (BonusColorToGet(info) is { } bonus) Current.Colors.Add(bonus.Id);
+        Save();
+        return true;
+    }
+
+    /// <summary>이 한정 스킨을 지금 사면 덤으로 새로 받는 색. 덤이 없거나 그 색을 이미 갖고 있으면 null.</summary>
+    public PresetColor? BonusColorToGet(SkinInfo info) =>
+        RewardCatalog.BonusColorOf(info) is { } color && !Owns(color) ? color : null;
+
+    /// <summary>한정 판매 탭에 빨간 점을 띄울지: 파는 중이고, 아직 안 산 한정 스킨이 있고, 이번 판매가 시작된 뒤로 탭을 열지 않았다.</summary>
+    public bool HasUnopenedLimitedSale =>
+        RewardCatalog.LimitedSaleOpen(DateTime.Now)
+        && RewardCatalog.LimitedSkins.Any(s => !OwnsSkin(s.Skin))
+        && (Current.LimitedTabOpenedAt is not { } opened || opened.ToLocalTime() < RewardCatalog.LimitedSaleStart);
+
+    /// <summary>한정 판매 탭을 열었다. 빨간 점이 떠 있을 때만 적는다.</summary>
+    public void MarkLimitedTabOpened()
+    {
+        if (!HasUnopenedLimitedSale) return;
+        Current.LimitedTabOpenedAt = DateTime.UtcNow;
+        Save();
     }
 
     /// <summary>개발용: 뽑은 스킨과 꽝 연속 횟수를 모두 지운다.</summary>
@@ -290,7 +328,7 @@ public sealed class RewardStore
         get
         {
             var opened = Current.GachaTabOpenedAt ?? DateTime.MinValue;
-            return RewardCatalog.AvailableSkins.Any(s => IsNewSkin(s.Skin) && !OwnsSkin(s.Skin) && FirstSeen(s.Skin) > opened);
+            return RewardCatalog.GachaSkins.Any(s => IsNewSkin(s.Skin) && !OwnsSkin(s.Skin) && FirstSeen(s.Skin) > opened);
         }
     }
 
@@ -308,7 +346,7 @@ public sealed class RewardStore
     /// </summary>
     public RunnerSkin? PendingReveal(Func<RunnerSkin, bool> hasReveal)
     {
-        foreach (var info in RewardCatalog.AvailableSkins)
+        foreach (var info in RewardCatalog.GachaSkins)
         {
             var skin = info.Skin;
             if (hasReveal(skin) && IsNewSkin(skin) && !OwnsSkin(skin) && !RevealShown(skin)) return skin;

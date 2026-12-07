@@ -56,6 +56,16 @@ public interface IRunnerSprite
     void DrawAngelDevil(DrawingContext ctx, Rect box, RunnerPose pose, double renderScaling, AngelDevilState state, double usagePercent) =>
         Draw(ctx, box, pose, AngelDevilSkin.AngelBody, renderScaling);
 
+    /// <summary>
+    /// 산타냥·루돌프냥으로 그린다. 몸은 고른 색 그대로이고 모자·자루(산타냥)나 뿔·코·방울(루돌프냥)을 붙인다.
+    /// 산타복처럼 몸 모양에 맞춰 자른 그림이 없는 스프라이트는 옷 없이 부품만 붙인다.
+    /// </summary>
+    void DrawChristmas(DrawingContext ctx, Rect box, RunnerPose pose, Color color, double renderScaling, RunnerSkin skin,
+        ChristmasState state) =>
+        ChristmasSkin.DrawBody(ctx, box, pose,
+            AnchorsFor(pose) ?? SpriteAnchors.Guess(box.Width * AngelDevilSkin.CatHeight / box.Height, AngelDevilSkin.CatHeight),
+            skin, state, () => Draw(ctx, box, pose, color, renderScaling));
+
     /// <summary>이 자세의 프레임에서 부품을 붙일 자리. 모르면 null이고, 그러면 몸 상자 비율로 짐작한다.</summary>
     SpriteAnchors? AnchorsFor(RunnerPose pose) => null;
 

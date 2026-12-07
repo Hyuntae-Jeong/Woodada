@@ -41,6 +41,8 @@ public sealed class FrameSprite : IRunnerSprite
         Daku,
         /// <summary>천사악마냥의 악마 몸(색 + 빨간 눈).</summary>
         DevilEyes,
+        /// <summary>산타냥 산타복. 색이 고정이라 크기마다 하나다. 몸 그림 위에 겹쳐 찍는다.</summary>
+        SantaSuit,
     }
 
     private readonly record struct FrameKey(FrameLook Look, uint Argb, int Height, bool LightBack, double UnitPixels);
@@ -159,6 +161,21 @@ public sealed class FrameSprite : IRunnerSprite
                 return;
             }
             using (ctx.PushOpacity(Math.Max(0, opacity))) Blit(ctx, bmp, at, pose.Facing, scale, 0);
+        });
+    }
+
+    public void DrawChristmas(DrawingContext ctx, Rect box, RunnerPose pose, Color color, double renderScaling, RunnerSkin skin,
+        ChristmasState state)
+    {
+        double scale = renderScaling > 0 ? renderScaling : 1;
+        int pixelHeight = Math.Max(4, (int)Math.Round(box.Height * scale));
+        int index = FrameIndex(pose, _masks.Length);
+        var body = GetFrames(new FrameKey(FrameLook.Tinted, color.ToUInt32(), pixelHeight, false, 1))[index];
+        var suit = skin == RunnerSkin.Santa ? GetFrames(new FrameKey(FrameLook.SantaSuit, 0, pixelHeight, false, 1))[index] : null;
+        ChristmasSkin.DrawBody(ctx, box, pose, _masks[index].Anchors, skin, state, () =>
+        {
+            Blit(ctx, body, box, pose.Facing, scale, 0);
+            if (suit is not null) Blit(ctx, suit, box, pose.Facing, scale, 0);
         });
     }
 
@@ -298,8 +315,9 @@ public sealed class FrameSprite : IRunnerSprite
         int height = key.Height;
         int width = Math.Max(1, (int)Math.Round(height * _crop.Width / (double)_crop.Height));
         var color = Color.FromUInt32(key.Argb);
-        frames = _masks.Select(m => key.Look switch
+        frames = _masks.Select((m, i) => key.Look switch
         {
+            FrameLook.SantaSuit => m.RenderSantaSuit(ChristmasSkin.SuitFor(Id, i, m.Anchors), width, height),
             FrameLook.Ghost => m.RenderGhost(width, height, key.LightBack, key.UnitPixels),
             FrameLook.Ice => m.RenderIce(width, height, key.LightBack, key.UnitPixels),
             FrameLook.Silhouette => m.RenderSilhouette(color, width, height),
@@ -421,13 +439,78 @@ public sealed class FrameSprite : IRunnerSprite
             // 몸이 짧은 러너(토끼)는 고양이 거리만큼 물리면 등 뒤 허공이라, 눈~꼬리 길이의 35%를 넘지 않게 한다.
             double shoulderX = eyeBox.Center.X - Math.Min(26 * s, (eyeBox.Center.X - tailX) * 0.35);
             var tail = new Point(tailX + 1.5, Top(tailX) + 1);
+
+            // 두 눈 가운데와 두 눈을 잇는 선의 기울기. 고양이는 귀 안쪽도 구멍이라 눈 마스크에 귀 구멍이 섞여 있다.
+            // 그래서 구멍 덩어리 중 가장 큰 둘(눈)만 쓴다. 둘을 못 찾으면 눈 상자 가운데에서 둘로 나눈다.
+            var (back, front) = EyePair(eye, w, h) ?? SplitEyes(eye, w, (ex0 + ex1) / 2.0);
+            var eyeMid = new Point((back.X + front.X) / 2, (back.Y + front.Y) / 2);
+            double tilt = Math.Atan2(front.Y - back.Y, front.X - back.X);
+            // 산타냥 자루 자리: 두 눈 가운데에서 44만큼 뒤 등선. 몸이 짧은 러너는 눈~꼬리 길이의 55%를 넘지 않게 한다.
+            double seatX = eyeMid.X - Math.Min(44 * s, (eyeMid.X - tailX) * 0.55);
+            double seatAngle = Math.Atan2(Top(seatX + 8 * s) - Top(seatX - 8 * s), 16 * s) * 0.6;
+
             return new SpriteAnchors(w, h, eyeBox,
                 HornBack: new Point(ex0 + 3 * s, headTop + 6 * s),
                 HornFront: new Point(ex1 - 4 * s, headTop + 5 * s),
                 Halo: new Point(eyeBox.Center.X - 4 * s, headTop - 10 * s),
                 Shoulder: new Point(shoulderX, Top(shoulderX)),
                 Tail: tail,
-                TailAngle: Math.Atan2(tail.Y - h * 0.48, tail.X - w * 0.39));
+                TailAngle: Math.Atan2(tail.Y - h * 0.48, tail.X - w * 0.39),
+                EyeTilt: tilt,
+                Seat: new Point(seatX, Top(seatX)),
+                SeatAngle: seatAngle,
+                EyeMid: eyeMid);
+        }
+
+        /// <summary>눈 마스크에서 가장 큰 구멍 덩어리 둘의 무게중심(뒤 눈, 앞 눈). 둘이 안 되면 null.</summary>
+        private static (Point Back, Point Front)? EyePair(bool[] eye, int w, int h)
+        {
+            var seen = new bool[eye.Length];
+            var blobs = new List<(int Count, Point Center)>();
+            var queue = new Queue<int>();
+            for (int start = 0; start < eye.Length; start++)
+            {
+                if (!eye[start] || seen[start]) continue;
+                seen[start] = true;
+                queue.Enqueue(start);
+                double sx = 0, sy = 0;
+                int n = 0;
+                while (queue.Count > 0)
+                {
+                    int i = queue.Dequeue();
+                    int x = i % w, y = i / w;
+                    sx += x;
+                    sy += y;
+                    n++;
+                    foreach (int j in new[] { x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1 })
+                    {
+                        if (j < 0 || !eye[j] || seen[j]) continue;
+                        seen[j] = true;
+                        queue.Enqueue(j);
+                    }
+                }
+                blobs.Add((n, new Point(sx / n, sy / n)));
+            }
+            if (blobs.Count < 2) return null;
+            blobs.Sort((p, q) => q.Count.CompareTo(p.Count));
+            var (a, b) = (blobs[0].Center, blobs[1].Center);
+            return a.X <= b.X ? (a, b) : (b, a);
+        }
+
+        /// <summary>눈 마스크를 mid 세로선에서 둘로 나눈 무게중심(뒤, 앞). 한쪽이 비면 mid 위 같은 점.</summary>
+        private static (Point Back, Point Front) SplitEyes(bool[] eye, int w, double mid)
+        {
+            double bx = 0, by = 0, bn = 0, fx = 0, fy = 0, fn = 0;
+            for (int i = 0; i < eye.Length; i++)
+            {
+                if (!eye[i]) continue;
+                int x = i % w, y = i / w;
+                if (x < mid) { bx += x; by += y; bn++; }
+                else { fx += x; fy += y; fn++; }
+            }
+            var back = bn > 0 ? new Point(bx / bn, by / bn) : new Point(mid, fn > 0 ? fy / fn : 0);
+            var front = fn > 0 ? new Point(fx / fn, fy / fn) : new Point(mid + 1, back.Y);
+            return (back, front);
         }
 
         /// <summary>
@@ -550,6 +633,10 @@ public sealed class FrameSprite : IRunnerSprite
             var bytes = DakuSkin.ComposeBody(TintedPixels(color, width, height), width, height, out int w, out int h);
             return FromPremultiplied(bytes, w, h);
         }
+
+        /// <summary>산타냥 산타복. 몸 윤곽으로 잘라 목표 크기로 바로 그려야 털·벨트가 작게 줄여도 뭉개지지 않는다.</summary>
+        public Bitmap RenderSantaSuit(ChristmasSkin.SuitShape shape, int width, int height) =>
+            FromPremultiplied(ChristmasSkin.ComposeSuit(_bodyAlpha, _width, _height, Anchors, shape, width, height), width, height);
 
         /// <summary>색 + 눈으로 칠해 목표 크기로 줄인 premultiplied BGRA(행 우선, 빈틈 없이).</summary>
         public byte[] TintedPixels(Color color, int width, int height)

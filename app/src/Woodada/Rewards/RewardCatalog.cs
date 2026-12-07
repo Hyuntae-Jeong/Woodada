@@ -14,7 +14,10 @@ public sealed record PresetColor(string Id, LocText Name, string Hex, int Price)
 /// <param name="Released">일반 버전에 공개했는지. 아직이면 개발용 빌드에서만 보이고 뽑힌다.</param>
 /// <param name="Accent">무대의 빛·별 색.</param>
 /// <param name="Ink">흰 바탕 위 글자(별·등급) 색.</param>
-public sealed record SkinInfo(RunnerSkin Skin, LocText Name, int Stars, LocText Tier, bool Released, LocText Description, Color Accent, Color Ink);
+/// <param name="Limited">기간 한정으로 생선을 주고 사는 스킨. 냥뽑기·도감에는 없고 한정 판매 탭에서 산다.</param>
+/// <param name="BonusColor">한정 판매로 살 때 덤으로 주는 기본 팔레트 색의 Id(Presets). 이미 갖고 있으면 덤은 없다.</param>
+public sealed record SkinInfo(RunnerSkin Skin, LocText Name, int Stars, LocText Tier, bool Released, LocText Description, Color Accent, Color Ink,
+    bool Limited = false, string? BonusColor = null);
 
 /// <summary>
 /// 생선 보상 규칙과 가격표.
@@ -126,10 +129,12 @@ public static class RewardCatalog
     /// <summary>
     /// 모든 스킨, 도감 순서 그대로. 일반 버전에는 Released인 것만 보인다(AvailableSkins).
     /// 1.0.0에 공개한 것: 유령냥·플래시냥·글리치냥. 1.5.0에 털실냥, 1.6.0에 다꾸냥, 1.9.0에 네온냥. 얼음냥·줄줄이냥·포탈냥·천사악마냥은 아직 개발용 빌드에서만.
+    /// 산타냥·루돌프냥은 12월 한정 판매(생선 LimitedPrice개)용이라 냥뽑기·도감에는 없고, 지금은 개발용 빌드에서만 보인다.
     /// </summary>
     private static readonly LocText Rare = new("레어", "Rare");
     private static readonly LocText Epic = new("에픽", "Epic");
     private static readonly LocText Legendary = new("전설", "Legendary");
+    private static readonly LocText LimitedTier = new("한정", "Limited");
 
     public static readonly IReadOnlyList<SkinInfo> Skins = new SkinInfo[]
     {
@@ -173,6 +178,14 @@ public static class RewardCatalog
             new("평소엔 링과 하얀 날개를 단 천사예요. 사용률이 55%를 넘으면 링이 깨지고 뿔이 솟아 악마로 변하고, 45% 아래로 내려오면 다시 천사가 돼요.",
                 "A halo and white wings while things are calm. Past 55% usage the halo shatters and horns pop out as it turns into a devil; below 45% it turns back into an angel."),
             Color.FromRgb(0xFF, 0xD2, 0x4A), Color.FromRgb(0xC9, 0x8A, 0x12)),
+        new(RunnerSkin.Santa, new("산타냥", "Santa Cat"), 3, LimitedTier, false,
+            new("산타 모자와 벨트 산타복을 입고 등에 초록 자루를 멨어요. 가끔 선물 상자를 뒤로 톡 던지고, 바쁠수록 자주 던져요.",
+                "Wears a Santa hat and a belted Santa suit with a green sack on its back. Now and then it tosses a gift box behind it, more often when your computer is busy."),
+            Color.FromRgb(0xFF, 0x5A, 0x66), Color.FromRgb(0xC6, 0x1F, 0x33), Limited: true),
+        new(RunnerSkin.Rudolph, new("루돌프냥", "Rudolph Cat"), 3, LimitedTier, false,
+            new("몽글몽글한 뿔과 빨간 코, 방울 목걸이를 했어요. 바쁠수록 코가 앞길을 붉게 비추고 반짝반짝 깜빡이며, 방울에서 음표가 떠올라요.",
+                "Plush antlers, a red nose and a bell collar. The busier it gets, the more its nose lights the way and blinks, and music notes float up from the bell."),
+            Color.FromRgb(0xFF, 0x6A, 0x5A), Color.FromRgb(0x9E, 0x4A, 0x22), Limited: true, BonusColor: "calico"),
     };
 
     /// <summary>
@@ -184,13 +197,32 @@ public static class RewardCatalog
 
     public static bool IsAvailable(RunnerSkin skin) => AvailableSkins.Any(s => s.Skin == skin);
 
+    /// <summary>냥뽑기에서 나오고 도감에 칸이 있는 스킨. 한정 판매 스킨은 기간이 지나면 못 얻어서 도감 완성에 넣지 않는다.</summary>
+    public static readonly IReadOnlyList<SkinInfo> GachaSkins = AvailableSkins.Where(s => !s.Limited).ToList();
+
+    /// <summary>기간 한정으로 생선을 주고 사는 스킨(한정 판매 탭).</summary>
+    public static readonly IReadOnlyList<SkinInfo> LimitedSkins = AvailableSkins.Where(s => s.Limited).ToList();
+
+    /// <summary>한정 스킨 한 마리 값. 냥뽑기 한 번과 같아서, 뽑기처럼 꽝 걱정 없이 바로 데려온다.</summary>
+    public const int LimitedPrice = 500;
+
+    /// <summary>크리스마스 한정 판매 기간(이 PC 시각). 12월 1일 0시부터 12월 31일 끝까지 판다.</summary>
+    public static readonly DateTime LimitedSaleStart = new(2026, 12, 1);
+
+    /// <summary>이 시각부터는 팔지 않는다. 이미 산 스킨은 그대로 입는다.</summary>
+    public static readonly DateTime LimitedSaleEnd = new(2027, 1, 1);
+
+    /// <summary>지금 한정 스킨을 파는지. 개발용 빌드는 기간과 상관없이 늘 판다(판매 화면을 언제든 확인하려고).</summary>
+    public static bool LimitedSaleOpen(DateTime now) =>
+        LimitedSkins.Count > 0 && (AppInfo.IsDev || (now >= LimitedSaleStart && now < LimitedSaleEnd));
+
     /// <summary>
-    /// 뽑기 비율. 등급 몫(레어 60 : 에픽 30 : 전설 10)을 이 빌드에 있는 같은 등급 스킨끼리 똑같이 나눈다.
+    /// 뽑기 비율. 등급 몫(레어 60 : 에픽 30 : 전설 10)을 이 빌드의 냥뽑기에 있는 같은 등급 스킨끼리 똑같이 나눈다.
     /// 일반 버전(1.6.0)은 유령이 60, 플래시·털실·다꾸가 10씩, 글리치가 10이고, 개발용 빌드는 유령·네온이 30씩, 플래시·얼음·털실·다꾸가 7.5씩, 글리치·줄줄이·포탈·천사악마가 2.5씩이다.
     /// 가진 스킨을 빼고 남은 것끼리 이 비율로 고른다.
     /// </summary>
     public static double WeightOf(SkinInfo skin) =>
-        TierShare(skin.Stars) / Math.Max(1, AvailableSkins.Count(s => s.Stars == skin.Stars));
+        TierShare(skin.Stars) / Math.Max(1, GachaSkins.Count(s => s.Stars == skin.Stars));
 
     private static double TierShare(int stars) => stars switch
     {
@@ -201,12 +233,17 @@ public static class RewardCatalog
 
     public static SkinInfo? FindSkin(RunnerSkin skin) => Skins.FirstOrDefault(s => s.Skin == skin);
 
+    /// <summary>이 한정 스킨을 사면 덤으로 주는 색. 루돌프냥은 순록처럼 보이는 삼색을 준다.</summary>
+    public static PresetColor? BonusColorOf(SkinInfo skin) =>
+        skin.BonusColor is { } id ? Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) : null;
+
     /// <summary>
     /// 뽑기 무대·도감에서 입힐 몸색. 플래시냥은 달아오른 빨간 고양이(체리)로, 다꾸냥은 흰 테두리가 보이게 솜사탕 분홍으로,
-    /// 나머지는 하양으로 보여 준다.
+    /// 루돌프냥은 순록처럼 갈색(삼색, 살 때 덤으로 주는 색)으로, 나머지는 하양으로 보여 준다.
     /// </summary>
     public static Color ShowcaseColor(RunnerSkin skin) => skin switch
     {
+        RunnerSkin.Rudolph => Color.FromRgb(0xC9, 0x82, 0x5B),
         RunnerSkin.Flash => Color.FromRgb(0xD9, 0x62, 0x6B),
         RunnerSkin.Daku => Color.FromRgb(0xFF, 0xB0, 0xDA),
         _ => Color.FromRgb(0xEC, 0xE7, 0xDF),

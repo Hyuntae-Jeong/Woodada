@@ -22,8 +22,16 @@ namespace Woodada.Sprites;
 /// <param name="Shoulder">날개 뿌리(목 바로 뒤 등선).</param>
 /// <param name="Tail">꼬리 끝. 악마 화살촉이 붙는다.</param>
 /// <param name="TailAngle">몸 가운데에서 꼬리 끝을 향하는 각도(라디안).</param>
+/// <param name="EyeTilt">뒤 눈에서 앞 눈을 잇는 선의 기울기(라디안). 머리에 쓰는 것(산타 모자·루돌프 뿔)을 머리와 같이 기울인다.</param>
+/// <param name="Seat">산타냥 자루를 얹는 등선 위 자리(두 눈 가운데에서 뒤로 44).</param>
+/// <param name="SeatAngle">그 자리 등선 기울기의 60%. 자루가 등을 따라 살짝 기운다.</param>
+/// <param name="EyeMid">
+/// 두 눈 가운데. EyeBox는 귀 안쪽 구멍까지 감싸서 눈보다 위에 있다(천사악마냥 부품은 그 값에 맞춰 두었다).
+/// 머리에 딱 맞게 쓰는 것(산타 모자·목둘레 털, 루돌프 뿔·코)은 이 점과 EyeTilt로 붙인다.
+/// </param>
 public readonly record struct SpriteAnchors(double Width, double Height, Rect EyeBox, Point HornBack, Point HornFront,
-    Point Halo, Point Shoulder, Point Tail, double TailAngle)
+    Point Halo, Point Shoulder, Point Tail, double TailAngle, double EyeTilt = 0, Point Seat = default, double SeatAngle = 0,
+    Point EyeMid = default)
 {
     public Point Eye => EyeBox.Center;
 
@@ -34,7 +42,8 @@ public readonly record struct SpriteAnchors(double Width, double Height, Rect Ey
         var eye = new Rect(width * 0.78, height * 0.25, 18 * s, 15 * s);
         return new SpriteAnchors(width, height, eye, new Point(eye.X + 3 * s, eye.Y - 2 * s), new Point(eye.Right - 4 * s, eye.Y - 3 * s),
             new Point(eye.Center.X - 4 * s, eye.Y - 18 * s), new Point(eye.Center.X - 26 * s, height * 0.35),
-            new Point(width * 0.03, height * 0.2), Math.Atan2(-0.3, -1));
+            new Point(width * 0.03, height * 0.2), Math.Atan2(-0.3, -1),
+            Seat: new Point(eye.Center.X - 44 * s, height * 0.3), EyeMid: eye.Center);
     }
 }
 

@@ -32,6 +32,8 @@ internal sealed class TreadmillRunner
         _runner.PortalTuning = PortalTuning.Treadmill;
         // 칸·무대는 사용률을 고정해 그려서, 천사악마냥은 사용률 대신 시연으로 악마 모습과 변신도 보여 준다.
         _runner.AngelDevil.Demo = true;
+        // 산타냥은 선물을 자주 던지고, 루돌프냥은 코 은은하게 → 앞길 비추기 → 반짝반짝 깜빡을 차례로 보여 준다.
+        _runner.Christmas.Demo = true;
         _runners = new[] { _runner };
     }
 

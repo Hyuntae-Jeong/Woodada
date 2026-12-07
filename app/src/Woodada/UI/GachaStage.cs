@@ -188,7 +188,7 @@ internal sealed class GachaStage : Control
         if (_mode != Mode.Idle || !Complete || Bounds.Height <= 0) return -1;
         double s = Bounds.Height / DesignHeight;
         var q = new Point(p.X / s, p.Y / s);
-        int count = RewardCatalog.AvailableSkins.Count;
+        int count = RewardCatalog.GachaSkins.Count;
         for (int i = 0; i < count; i++)
         {
             // 아이콘 사이 틈과 작업표시줄 위아래까지 눌리게 넓혀 잡는다.
@@ -207,7 +207,7 @@ internal sealed class GachaStage : Control
 
         // 가려져 있던 동안의 차례는 몰아서 넘기지 않는다. 다시 보이면 다음 고양이부터 새로 들어온다.
         if (_mode == Mode.Idle && Complete && now - _heroStart >= HeroSeconds)
-            SetHero((_heroIndex + 1) % Math.Max(1, RewardCatalog.AvailableSkins.Count));
+            SetHero((_heroIndex + 1) % Math.Max(1, RewardCatalog.GachaSkins.Count));
 
         if (_mode == Mode.Playing)
         {
@@ -286,7 +286,7 @@ internal sealed class GachaStage : Control
             return;
         }
         // 다 모았으면 한 마리씩 주인공이 된다. 나란히 세우면 잔상·새끼 줄처럼 몸 뒤로 뻗는 효과가 옆 고양이와 겹친다.
-        var skins = RewardCatalog.AvailableSkins;
+        var skins = RewardCatalog.GachaSkins;
         if (skins.Count == 0) return;
         int index = _heroIndex % skins.Count;
         var info = skins[index];
@@ -337,7 +337,7 @@ internal sealed class GachaStage : Control
     /// </summary>
     private void DrawSkinIcons(DrawingContext ctx, double width, int active, double scaling)
     {
-        var skins = RewardCatalog.AvailableSkins;
+        var skins = RewardCatalog.GachaSkins;
         var sprite = SpriteRegistry.Get("cat");
         var size = sprite.Measure(14);
         for (int i = 0; i < skins.Count; i++)
@@ -408,7 +408,7 @@ internal sealed class GachaStage : Control
             double fade = 1 - Seg(t, 2.5, 2.95);
             if (fade > 0)
             {
-                var skins = RewardCatalog.AvailableSkins;
+                var skins = RewardCatalog.GachaSkins;
                 var flicker = skins[(int)(t * 14) % skins.Count].Accent;
                 foreach (var (dx, dy) in Ring(2.5))
                     sprite.DrawSilhouette(ctx, box.Translate(new Vector(dx, dy)), pose, flicker, 0.9 * fade, scaling);
