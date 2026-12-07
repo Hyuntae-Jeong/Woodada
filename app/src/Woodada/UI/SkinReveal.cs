@@ -21,7 +21,6 @@ namespace Woodada.UI;
 internal abstract class SkinReveal : Control
 {
     public const double DesignWidth = 700, DesignHeight = 804;
-    private static readonly int Price = RewardCatalog.GachaPrice;
 
     protected static readonly Color White = Colors.White;
     private static readonly Color DustColor = Color.FromRgb(0xA9, 0xB8, 0xCC);
@@ -45,8 +44,8 @@ internal abstract class SkinReveal : Control
 
     /// <summary>버튼이 나오기 시작했다(이때부터 본 것으로 친다). 창을 그 전에 닫으면 다음에 다시 나온다.</summary>
     public event Action? CtaShown;
-    /// <summary>"냥뽑기 보러 가기"를 눌렀다. 덮개는 이어서 사라진다.</summary>
-    public event Action? GoToGacha;
+    /// <summary>큰 버튼("냥뽑기 보러 가기", 한정 스킨은 "한정 판매 보러 가기")을 눌렀다. 덮개는 이어서 사라진다.</summary>
+    public event Action? GoToShop;
     /// <summary>다 사라졌다. 이제 떼어 내도 된다.</summary>
     public event Action? Gone;
 
@@ -56,6 +55,16 @@ internal abstract class SkinReveal : Control
     protected abstract Color Accent { get; }
     /// <summary>창이 시안(700×804)보다 클 때 남는 곳을 채우는 색. 장면 바탕 끝 색과 맞춘다.</summary>
     protected virtual Color Backdrop => Color.FromRgb(0x0B, 0x0E, 0x18);
+
+    // 마지막 글·버튼. 냥뽑기 스킨이 기본이고, 한정 판매 스킨처럼 데려오는 곳이 다르면 바꾼다.
+    /// <summary>한 마리 값(생선). 생선 막대가 이만큼을 채운다.</summary>
+    protected virtual int Price => RewardCatalog.GachaPrice;
+    protected virtual string Headline => Loc.T("새 고양이가 왔어요!", "A new cat is here!");
+    protected virtual string Subline => Loc.T("냥뽑기에서 만날 수 있어요", "Meet it in Cat Gacha");
+    /// <summary>생선이 넉넉할 때 생선 막대 위 글의 뒷부분.</summary>
+    protected virtual string ReadyNote => Loc.T("지금 바로 뽑을 수 있어요!", "You can pull now!");
+    protected virtual string PrimaryReady => Loc.T("지금 뽑으러 가기", "Pull now");
+    protected virtual string PrimaryGo => Loc.T("냥뽑기 보러 가기", "Go to Cat Gacha");
     private const double CtaFull = 1.2;
     private bool _ctaShown, _gone;
 
@@ -195,7 +204,7 @@ internal abstract class SkinReveal : Control
         {
             _closeAt = T;
             Cursor = Cursor.Default;
-            GoToGacha?.Invoke();
+            GoToShop?.Invoke();
         }
         else if (LaterRect.Inflate(6).Contains(p))
         {
@@ -439,10 +448,9 @@ internal abstract class SkinReveal : Control
         GlowTextOutline(ctx, "NEW", 46, new Point(DesignWidth / 2, 92), Accent, sign);
 
         bool enough = Fish >= Price;
-        Appear(ctx, c, 0.25, () => GlowText(ctx, Loc.T("새 고양이가 왔어요!", "A new cat is here!"), 34, FontWeight.Bold,
+        Appear(ctx, c, 0.25, () => GlowText(ctx, Headline, 34, FontWeight.Bold,
             DesignWidth / 2, 486, White, Accent, 1));
-        Appear(ctx, c, 0.4, () => GlowText(ctx,
-            Loc.T("냥뽑기에서 만날 수 있어요", "Meet it in Cat Gacha"), 15,
+        Appear(ctx, c, 0.4, () => GlowText(ctx, Subline, 15,
             FontWeight.Normal, DesignWidth / 2, 536, Color.FromRgb(0xA9, 0xB6, 0xC9), Accent, 0));
         Appear(ctx, c, 0.55, () => DrawFishMeter(ctx, 590, enough));
         Appear(ctx, c, 0.7, () => DrawPrimary(ctx, enough));
@@ -457,7 +465,7 @@ internal abstract class SkinReveal : Control
     {
         double barW = 240, x = DesignWidth / 2 - barW / 2;
         string label = enough
-            ? Loc.T($"생선 {GameArt.FormatCount(Fish)}개 · 지금 바로 뽑을 수 있어요!", $"{GameArt.FormatCount(Fish)} fish · You can pull now!")
+            ? Loc.T($"생선 {GameArt.FormatCount(Fish)}개 · {ReadyNote}", $"{GameArt.FormatCount(Fish)} fish · {ReadyNote}")
             : Loc.T($"생선 {GameArt.FormatCount(Fish)} / {Price} · 조금만 더 모으면 돼요", $"{GameArt.FormatCount(Fish)} / {Price} fish · Almost there");
         var t = Text(label, 14, enough ? Mix(Accent, White, 0.3) : Color.FromRgb(0xC9, 0xD2, 0xDE), FontWeight.SemiBold);
         double iconW = 22, total = iconW + 8 + t.Width, ix = DesignWidth / 2 - total / 2;
@@ -483,7 +491,7 @@ internal abstract class SkinReveal : Control
         foreach (var (w, al) in GlowLayers)
             ctx.DrawRectangle(null, Pen(WithAlpha(Accent, al * pulse), w), outline);
         ctx.DrawRectangle(new ImmutableSolidColorBrush(Accent), Pen(WithAlpha(Mix(Accent, White, 0.7), 0.9), 1.2), outline);
-        var t = Text(enough ? Loc.T("지금 뽑으러 가기", "Pull now") : Loc.T("냥뽑기 보러 가기", "Go to Cat Gacha"), 18,
+        var t = Text(enough ? PrimaryReady : PrimaryGo, 18,
             Color.FromRgb(0x03, 0x1A, 0x22), FontWeight.Bold);
         ctx.DrawText(t, new Point(r.Center.X - t.Width / 2, r.Center.Y - t.Height / 2));
     }

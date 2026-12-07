@@ -343,12 +343,15 @@ public sealed class RewardStore
     /// <summary>
     /// 설정 창을 열 때 보여 줄 등장 연출의 스킨: 아직 없는 새 스킨(NEW) 중 연출이 있고 아직 안 본 것, 도감 순서로 하나.
     /// NEW 규칙을 그대로 따르므로 처음 설치한 사람에게는 나오지 않고, 7일이 지나거나 그 스킨을 뽑으면 더 나오지 않는다.
+    /// 한정 스킨(산타냥·루돌프냥)은 판매 기간에만 나온다.
     /// </summary>
     public RunnerSkin? PendingReveal(Func<RunnerSkin, bool> hasReveal)
     {
-        foreach (var info in RewardCatalog.GachaSkins)
+        bool saleOpen = RewardCatalog.LimitedSaleOpen(DateTime.Now);
+        foreach (var info in RewardCatalog.AvailableSkins)
         {
             var skin = info.Skin;
+            if (info.Limited && !saleOpen) continue;
             if (hasReveal(skin) && IsNewSkin(skin) && !OwnsSkin(skin) && !RevealShown(skin)) return skin;
         }
         return null;

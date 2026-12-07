@@ -36,6 +36,9 @@ public sealed class SledTeam
     /// <summary>잠깐 보는 무대용: 자주 난다.</summary>
     public bool Demo { get; init; }
 
+    /// <summary>등장 연출처럼 날고 내리는 때를 직접 정하는 곳에서 쓴다. true면 계속 날고 false면 땅에 있다. null이면 저절로 번갈아 간다.</summary>
+    internal bool? HoldFlight { get; set; }
+
     /// <summary>끄는 루돌프냥과 타는 산타냥. 둘 중 하나라도 없으면 썰매가 없다.</summary>
     internal RunnerInstance? Deer { get; private set; }
     internal RunnerInstance? Santa { get; private set; }
@@ -118,7 +121,8 @@ public sealed class SledTeam
         // 하늘로 뜨기: 사용률과 상관없이 땅과 하늘을 아무렇게나 정한 시간만큼 번갈아 간다.
         if (double.IsNaN(_flightTimer)) _flightTimer = Rand(Demo ? DemoGroundSeconds : FirstGroundSeconds);
         _flightTimer -= dt;
-        if (_flightTimer <= 0)
+        if (HoldFlight is { } hold) Flying = hold;
+        else if (_flightTimer <= 0)
         {
             Flying = !Flying;
             _flightTimer = Rand(Flying ? (Demo ? DemoFlightSeconds : FlightSeconds) : (Demo ? DemoGroundSeconds : GroundSeconds));
@@ -269,6 +273,15 @@ internal static partial class ChristmasSkin
         int facing = pose.Facing >= 0 ? 1 : -1;
         double k = box.Height / a.Height, unit = a.Height / CatHeight;
         var p = Head(a, unit, -12, 9);
+        return new Point(facing > 0 ? box.X + p.X * k : box.Right - p.X * k, box.Y + p.Y * k);
+    }
+
+    /// <summary>빨간 코 가운데(머리 좌표 (1.8, 7.2))의 화면 자리. box는 루돌프냥 몸 상자다.</summary>
+    internal static Point NoseAt(Rect box, RunnerPose pose, SpriteAnchors a)
+    {
+        int facing = pose.Facing >= 0 ? 1 : -1;
+        double k = box.Height / a.Height, unit = a.Height / CatHeight;
+        var p = Head(a, unit, 1.8, 7.2);
         return new Point(facing > 0 ? box.X + p.X * k : box.Right - p.X * k, box.Y + p.Y * k);
     }
 

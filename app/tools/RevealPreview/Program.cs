@@ -48,7 +48,7 @@ internal sealed class PreviewApp : Application
             int shot = Array.IndexOf(args, "--shot");
             if (shot >= 0 && shot + 1 < args.Length)
             {
-                Shots.Run(args[shot + 1]);
+                Shots.Run(args[shot + 1], shot + 2 < args.Length ? args[shot + 2] : null);
                 Environment.Exit(0);
             }
             else
@@ -63,9 +63,17 @@ internal sealed class PreviewApp : Application
 internal static class Candidates
 {
     /// <summary>앱에 들어간 연출(SkinReveals). 스킨을 더하면 여기에 저절로 생긴다.</summary>
+    /// 연출을 같이 쓰는 스킨(산타냥·루돌프냥)은 한 칸에 이름을 이어 적는다.
     public static readonly (string Name, string About, Func<SkinReveal> Make)[] Live = SkinReveals.All
-        .Select(skin => (RewardCatalog.FindSkin(skin)?.Name.ToString() ?? skin.ToString(), "앱에 들어간 등장 연출", (Func<SkinReveal>)(() => SkinReveals.Create(skin)!)))
+        .Select(skin => (string.Join("·", SkinReveals.SharedWith(skin).Select(s => RewardCatalog.FindSkin(s)?.Name.ToString() ?? s.ToString())),
+            "앱에 들어간 등장 연출", (Func<SkinReveal>)(() => SkinReveals.Create(skin)!)))
         .ToArray();
+
+    /// <summary>새로 만들어 고르는 중인 연출. 아직 앱(SkinReveals)에 등록하지 않은 것을 여기에 넣어 본다.</summary>
+    public static readonly (string Name, string About, Func<SkinReveal> Make)[] Drafts = { };
+
+    /// <summary>크게 보이는 칸(앱에 들어간 것 + 새로 만든 것). 그 뒤는 지난 후보.</summary>
+    public static int Featured => Live.Length + Drafts.Length;
 
     /// <summary>네온냥 연출을 고를 때 만든 지난 후보. 다음 스킨 연출을 만들 때 참고용.</summary>
     public static readonly (string Name, string About, Func<SkinReveal> Make)[] Past =
@@ -80,7 +88,7 @@ internal static class Candidates
         (RunInReveal.Label, RunInReveal.About, () => new RunInReveal()),
     };
 
-    public static readonly (string Name, string About, Func<SkinReveal> Make)[] All = Live.Concat(Past).ToArray();
+    public static readonly (string Name, string About, Func<SkinReveal> Make)[] All = Live.Concat(Drafts).Concat(Past).ToArray();
 }
 
 /// <summary>왼쪽은 설정 창 크기(700×804) 무대, 오른쪽은 후보 고르기.</summary>
@@ -95,7 +103,7 @@ internal sealed class PreviewWindow : Window
 
     public PreviewWindow()
     {
-        Title = "Woodada · 네온냥 등장 연출 미리보기";
+        Title = "Woodada · 새 스킨 등장 연출 미리보기";
         Width = SkinReveal.DesignWidth + 250;
         Height = SkinReveal.DesignHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -122,8 +130,8 @@ internal sealed class PreviewWindow : Window
         {
             int index = i;
             var (name, about, _) = Candidates.All[i];
-            bool live = i < Candidates.Live.Length;
-            if (i == Candidates.Live.Length)
+            bool live = i < Candidates.Featured;
+            if (i == Candidates.Featured)
                 side.Children.Add(new TextBlock { Text = "지난 후보 (네온냥, 참고용)", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.DimGray, Margin = new Thickness(0, 6, 0, -4) });
             var b = new Button
             {
@@ -161,7 +169,8 @@ internal sealed class PreviewWindow : Window
         root.Children.Add(side);
         root.Children.Add(_host);
         Content = new Viewbox { Stretch = Stretch.Uniform, Child = root };
-        Show(0);
+        // 고르는 중인 연출이 있으면 그것부터, 없으면 가장 최근에 앱에 넣은 연출부터 보여 준다.
+        Show(Candidates.Drafts.Length > 0 ? Candidates.Live.Length : Math.Max(0, Candidates.Live.Length - 1));
     }
 
     private void Show(int index)
@@ -170,7 +179,7 @@ internal sealed class PreviewWindow : Window
         if (_scene is not null) _host.Children.Remove(_scene);
         _scene = Candidates.All[index].Make();
         _scene.Fish = _rich.IsChecked == true ? 1240 : 320;
-        _scene.GoToGacha += () => _toast.Text = "→ 앱에서는 냥뽑기 탭으로 가요";
+        _scene.GoToShop += () => _toast.Text = "→ 앱에서는 냥뽑기 탭(한정 스킨은 한정 판매 탭)으로 가요";
         _scene.Gone += () => _toast.Text = (string.IsNullOrEmpty(_toast.Text) ? "" : _toast.Text + "\n") + "덮개가 사라지고 설정 창이 보여요";
         _toast.Text = "";
         _host.Children.Add(_scene);
@@ -184,13 +193,16 @@ internal static class Shots
 {
     private static readonly double[] Times = { 1.2, 3.05, 3.25, 3.45, 3.65, 3.9, 4.3, 5.9 };
 
-    public static void Run(string folder)
+    /// <param name="only">이 글이 이름에 든 후보만, 0.4초마다 촘촘히 뜬다. 없으면 모든 후보를 Times 때에.</param>
+    public static void Run(string folder, string? only = null)
     {
         Directory.CreateDirectory(folder);
         var size = new Size(SkinReveal.DesignWidth, SkinReveal.DesignHeight);
+        var times = only is null ? Times : Enumerable.Range(1, 18).Select(k => k * 0.4).ToArray();
         for (int i = 0; i < Candidates.All.Length; i++)
         {
-            foreach (var t in Times)
+            if (only is not null && !Candidates.All[i].Name.Contains(only)) continue;
+            foreach (var t in times)
             {
                 var scene = Candidates.All[i].Make();
                 scene.Measure(size);

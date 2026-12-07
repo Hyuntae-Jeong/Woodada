@@ -277,8 +277,15 @@ internal sealed class SettingsWindow : Window
     {
         if (_reveal is not null || SkinReveals.Create(skin) is not { } reveal) return;
         reveal.Fish = _rewards.Fish;
-        if (remember) reveal.CtaShown += () => _rewards.MarkRevealShown(skin);
-        reveal.GoToGacha += () => ShowPage(Page.Gacha);
+        // 연출을 같이 쓰는 스킨(산타냥·루돌프냥)은 한 번 보면 모두 본 것으로 적는다.
+        if (remember)
+            reveal.CtaShown += () =>
+            {
+                foreach (var s in SkinReveals.SharedWith(skin)) _rewards.MarkRevealShown(s);
+            };
+        // 한정 스킨은 냥뽑기가 아니라 한정 판매 탭에서 산다.
+        var shop = RewardCatalog.FindSkin(skin)?.Limited == true ? Page.Limited : Page.Gacha;
+        reveal.GoToShop += () => ShowPage(shop);
         reveal.Gone += () =>
         {
             _shell.Children.Remove(reveal);
@@ -1034,11 +1041,16 @@ internal sealed class SettingsWindow : Window
             RefreshSkinTiles();
         };
 
-        // 새 스킨 등장 연출을 바로 다시 본다(본 것으로 적지 않는다). 연출이 있는 첫 스킨.
+        // 새 스킨 등장 연출을 바로 다시 본다(본 것으로 적지 않는다). 누를 때마다 다음 연출로 돌아간다.
+        var reveals = SkinReveals.All.ToArray();
+        int nextReveal = 0;
         var reveal = new GameButton(Loc.T("등장 연출", "Reveal"));
+        ToolTip.SetTip(reveal, Loc.T("누를 때마다 다음 스킨의 연출", "Next skin's reveal on each click"));
         reveal.Click += (_, _) =>
         {
-            if (SkinReveals.All.FirstOrDefault() is var skin && skin != RunnerSkin.None) ShowReveal(skin, remember: false);
+            if (reveals.Length == 0) return;
+            ShowReveal(reveals[nextReveal], remember: false);
+            nextReveal = (nextReveal + 1) % reveals.Length;
         };
 
         var title = Label(Loc.T("개발용", "Dev"), GameArt.FontBody, Color.FromRgb(0x8A, 0x64, 0x10), FontWeight.Bold);
