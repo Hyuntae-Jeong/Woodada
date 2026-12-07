@@ -23,6 +23,8 @@ body[data-cat="neon"] { --name-a: #ffffff; --name-b: #d6fcff; --name-c: #3ef0ff;
 body[data-cat="yarn"] { --name-a: #fff2f4; --name-b: #ffc2cb; --name-c: #ff6b7a; --name-d: #d9434f; }
 body[data-cat="daku"] { --name-a: #ffffff; --name-b: #ffe0f1; --name-c: #ffb0da; --name-d: #d6589e; }
 body[data-cat="glitch"] { --name-a: #ffd1f0; --name-b: #ff3ea5; --name-c: #c07bff; --name-d: #2de2e6; }
+body[data-cat="santa"] { --name-a: #ffffff; --name-b: #ffd6da; --name-c: #ff5a66; --name-d: #c61f33; }
+body[data-cat="rudolph"] { --name-a: #fff4ea; --name-b: #ffc9a8; --name-c: #ff6a5a; --name-d: #9e4a22; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -163,6 +165,14 @@ a.card:hover { border-color: var(--yellow); box-shadow: 0 0 18px rgba(255, 211, 
 .card .tier { justify-self: start; }
 .card.locked { color: #6c6290; }
 .card.locked small { color: var(--muted); }
+/* 도감 첫 화면의 크리스마스 한정 묶음: 냥뽑기 고양이들 아래 작은 제목으로 나눈다. 이름 색은 산타 빨강~금색. */
+.deck-title { margin-top: 40px; font-size: clamp(28px, 5vw, 44px); --name-a: #ffffff; --name-b: #ffd6da; --name-c: #ff5a66; --name-d: #e8b53a; }
+.tier.limited { background: #ff5a66; color: #fff; }
+/* 크리스마스 한정 고양이: 무대는 겨울밤(cats.js drawWinter)이라 테두리도 눈빛·산타 빨강으로, 작은 그림 바탕도 밤하늘색으로 */
+body[data-cat="santa"] .stagebox, body[data-cat="rudolph"] .stagebox {
+  border-color: #e8f1ff; box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #ff5a66, 0 0 40px rgba(170, 205, 255, .35);
+}
+canvas[data-thumb="santa"], canvas[data-thumb="rudolph"] { background: radial-gradient(circle at 50% 70%, #2c4675, #0a1024 70%); }
 
 /* ── 꼬리말 ── */
 .foot { margin-top: 56px; border-top: 3px solid var(--edge); padding-block: 26px 40px; color: var(--muted); font-size: 13.5px; }

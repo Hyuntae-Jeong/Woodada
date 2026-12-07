@@ -51,6 +51,17 @@ On an Intel Mac? Grab [this one](https://github.com/Hyuntae-Jeong/Woodada/releas
 | ★★★ | **Sticker Cat** | Runs as a sticker and decorates its trail with stickers. The busier it gets, the more it sticks |
 | ★★★★ | **Glitch Cat** | Every now and then it flickers like a broken screen |
 
+### 🎄 Christmas limited (Dec 1–31)
+
+Not in the gacha: get them from the **Limited** tab for 500 fish each.
+
+| | Cat | What it looks like |
+|:-:|---|---|
+| ★★★ | **Santa Cat** | Wears a Santa suit and tosses gift boxes from its sack. The busier it gets, the more it tosses |
+| ★★★ | **Rudolph Cat** | Its red nose lights the way and blinks when busy, and music notes float up from the bell |
+
+Put Rudolph on one cat and Santa on the other, and Rudolph pulls Santa in a sled — sometimes it even takes off into the sky.
+
 A dachshund and a rabbit will be joining the run soon. 🐕 🐇
 
 <br>
@@ -127,7 +138,7 @@ If the Dock is hidden or on the side of the screen, the cats run along the botto
 
 The cat sprites come from [RunCat365](https://github.com/runcat-dev/RunCat365) (runcat-dev, Apache License 2.0).
 The dachshund and rabbit were hand-drawn to match the cat's style.
-The special gacha skins (Flash, Ghost, Glitch, Yarn, Sticker, Ice, Kittens, Neon, Portal) are original effects designed on top of these cat sprites.
+The special skins (Flash, Ghost, Glitch, Yarn, Sticker, Ice, Kittens, Neon, Portal, Angel-Devil, Santa, Rudolph) are original effects designed on top of these cat sprites.
 
 ## 📄 License
 
