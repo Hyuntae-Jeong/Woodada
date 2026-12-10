@@ -37,6 +37,8 @@ internal sealed class OverlayController : IDisposable
     private readonly YarnPlay _yarn = new();
     /// <summary>다꾸냥들이 붙인 스티커. 두 마리가 다꾸냥이면 같은 판에 붙인다.</summary>
     private readonly DakuBoard _daku = new();
+    /// <summary>한 러너가 루돌프냥, 다른 러너가 산타냥이면 둘이 묶여 타는 썰매.</summary>
+    private readonly SledTeam _sled = new();
     private readonly FishMeter _fish = new();
 
     private double _last;
@@ -108,6 +110,7 @@ internal sealed class OverlayController : IDisposable
     private void ApplySettings()
     {
         var settings = _store.Current;
+        if (!settings.SledEnabled) _sled.Release();
         RefreshEnvironment(); // 모니터가 바뀌었을 수 있으니 다음 주기를 기다리지 않고 바로 다시 잡는다
         _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, 1000 / settings.FramesPerSecond));
         EnsureWindowMode(settings);
@@ -139,6 +142,7 @@ internal sealed class OverlayController : IDisposable
             if (_multi is null)
             {
                 _window.HideOverlay();
+                _sled.Release();
                 _yarn.Step(0, Array.Empty<RunnerInstance>(), default);
                 _daku.Step(0, Array.Empty<RunnerInstance>(), default);
                 foreach (var r in _runners) r.ResetPlacement();
@@ -211,7 +215,7 @@ internal sealed class OverlayController : IDisposable
 
         if (_multi is not null)
         {
-            bool visible = _multi.Step(dt, now, _runners, Sampler);
+            bool visible = _multi.Step(dt, now, _runners, Sampler, _store.Current.SledEnabled);
             if (visible) _stats.AddFish(_fish.Advance(dt, Sampler));
             _stats.SaveIfDue();
             _topmostAcc += dt;
@@ -226,6 +230,7 @@ internal sealed class OverlayController : IDisposable
         if (_runners.Count == 0 || _fullScreenApp || _runway.Width <= 0)
         {
             _window.HideOverlay();
+            if (_runners.Count == 0) _sled.Release();
             return;
         }
 
@@ -238,6 +243,7 @@ internal sealed class OverlayController : IDisposable
         }
         _yarn.Step(dt, _runners, _runway);
         _daku.Step(dt, _runners, _runway);
+        SledPlayback.StepSingle(_sled, dt, _runners, _store.Current.SledEnabled);
         // 생선은 러너 기록과 따로 센다. 한 마리라도 떠 있으면 켜고 끈 것과 상관없이 CPU·메모리 몫이 다 쌓인다.
         // 둘 다 끄거나 숨어 있으면 위에서 이미 돌아갔으니 쌓이지 않는다.
         _stats.AddFish(_fish.Advance(dt, Sampler));
@@ -258,13 +264,17 @@ internal sealed class OverlayController : IDisposable
         int stripHeight = _runners.Max(r => r.Config.Size + RunnerSkins.Headroom(r.Skin, r.Config.Size));
         // 다꾸냥을 작게 줄였거나 꺼도, 남은 스티커가 다 떨어질 때까지는 띠를 그 높이만큼 남긴다.
         stripHeight = Math.Max(stripHeight, (int)Math.Ceiling(_daku.Reach) + 2);
+        // 썰매는 하늘로 뜨고 그 위에 산타냥이 앉으니 썰매 한 벌 키만큼 더 둔다.
+        if (_sled.Active) stripHeight = Math.Max(stripHeight, (int)Math.Ceiling(_sled.Height) + SledTeam.Headroom((int)Math.Ceiling(_sled.Height)));
         var strip = _runway.GetStrip(stripHeight);
         double seconds = _clock.Elapsed.TotalSeconds;
 
         var frames = new List<RunnerFrame>();
         SkinPainter.AddDaku(frames, _daku, strip.X, strip.Height);
         SkinPainter.AddYarn(frames, _yarn, front: false, strip.X, strip.Height, _lightBar);
-        foreach (var r in _runners) SkinPainter.AddRunner(frames, r, strip.X, strip.Height, seconds, _lightBar);
+        foreach (var r in _runners)
+            if (!_sled.Rides(r)) SkinPainter.AddRunner(frames, r, strip.X, strip.Height, seconds, _lightBar);
+        SkinPainter.AddSled(frames, _sled, strip.X, strip.Height, _lightBar);
         SkinPainter.AddYarn(frames, _yarn, front: true, strip.X, strip.Height, _lightBar);
 
         _window.Present(strip, frames, _runway.HangBelow);
@@ -287,6 +297,7 @@ internal sealed class OverlayController : IDisposable
         _timer.Stop();
         Sampler.Dispose();
         _multi?.Dispose();
+        _sled.Release();
         _stats.Save();
         _window.Close();
     }

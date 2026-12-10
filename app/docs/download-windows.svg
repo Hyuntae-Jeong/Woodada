@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="230" height="64" viewBox="0 0 230 64">
-  <!-- README 다운로드 반반 버튼의 왼쪽(검정). 오른쪽 짝은 download-macos.svg. 색은 앱 아이콘의 검정·크림 반쪽. -->
+  <!-- Woodada Multi-Monitor: Windows 전용 독립 다운로드 버튼. 네 모서리 반경 14. -->
   <title>Windows용 다운로드</title>
-  <path d="M14.5 0.5H229.5V63.5H14.5A14 14 0 0 1 0.5 49.5V14.5A14 14 0 0 1 14.5 0.5Z" fill="#1e1e22" stroke="#45454c"/>
+  <path d="M14.5 0.5H215.5A14 14 0 0 1 229.5 14.5V49.5A14 14 0 0 1 215.5 63.5H14.5A14 14 0 0 1 0.5 49.5V14.5A14 14 0 0 1 14.5 0.5Z" fill="#1e1e22" stroke="#45454c"/>
   <rect x="20.0" y="21.5" width="9.7" height="9.7" rx="1" fill="#f4efe6"/>
   <rect x="31.3" y="21.5" width="9.7" height="9.7" rx="1" fill="#f4efe6"/>
   <rect x="20.0" y="32.8" width="9.7" height="9.7" rx="1" fill="#f4efe6"/>

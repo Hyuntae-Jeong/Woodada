@@ -15,19 +15,23 @@ GROUND = 99.0        # 땅에 닿은 프레임의 발 바닥선
 HS = 1.3             # 머리(두개골·주둥이·눈·귀) 배율. 작은 크기에서도 긴 코가 보이도록 키웠다.
 
 # 프레임별 자세. 각도: 다리는 수직 기준 +가 앞(오른쪽), tilt는 +가 머리 들기.
+# 앞다리 front=(뒷자리, 앞자리)는 둘 다 순환(몸 밑 → 뒤로 밀기 → 들어 올리기 → 앞으로 뻗기 → 디디기)을 돈다.
+#   앞자리 다리가 늘 뒷자리 다리보다 앞에 있어야 한다. 뒷자리 다리가 더 앞으로 가면 두 다리가 X자로 꼬여 보인다.
+#   fold는 앞다리를 들어 올리는 프레임에 발을 뒤로 접는 각도(도)다. 뒷다리는 곧게 둔다.
+# arch는 -가 등을 둥글게 말기, +가 처지기. 크게 주면 한 바퀴마다 솟았다 처져서 꿀렁거려 보여 작게 둔다.
 # ear=(방향, 휨): 방향은 화면 각도(180=뒤, 90=아래, 180보다 크면 위로 젖혀짐).
 #   휨은 귀 끝이 늦게 따라오는 정도라 귀가 올라갈 땐 끝이 처지고(-), 내려갈 땐 끝이 들린다(+).
 FRAMES = [
-    # 0: 모으기 — 몸이 짧아지고 등이 둥글게. 뒷다리는 배 밑으로, 앞다리는 뒤로. 꼬리는 높이.
-    dict(lift=0, L=56, tilt=3,  arch=-8, front=(-22, -2), back=(42, 24), tail=(-135, 30), ear=(165, 30), head=0),
-    # 1: 앞발 착지 — 앞다리 뻗어 내리고 뒷다리는 따라오는 중.
-    dict(lift=0, L=60, tilt=-4, arch=-4, front=(32, 10),  back=(20, 0),  tail=(-160, 18), ear=(186, -24), head=-5),
-    # 2: 뒷발 밀기 — 앞다리는 몸 밑, 뒷다리는 뒤로 차고, 머리 든다.
-    dict(lift=0, L=66, tilt=5,  arch=0,  front=(-10, 14), back=(-26, -44), tail=(-160, -14), ear=(208, -34), head=5),
-    # 3: 공중 — 앞뒤로 쭉 뻗고 몸이 가장 길다. 귀가 뒤로 날린다.
-    dict(lift=7, L=72, tilt=6,  arch=3,  front=(58, 38), back=(-52, -34), tail=(-168, -8), ear=(222, -40), head=2),
-    # 4: 내려오기 — 아직 길지만 앞다리를 내린다.
-    dict(lift=4, L=68, tilt=-2, arch=2,  front=(44, 26), back=(-42, -22), tail=(-163, 10), ear=(196, 34), head=-3),
+    # 0: 모으기 — 몸이 짧아지고 등이 살짝 둥글게. 뒷다리는 배 밑으로. 앞다리 하나는 몸 밑, 하나는 막 디딘다. 꼬리는 높이.
+    dict(lift=0, L=56, tilt=3,  arch=-4, front=(0, 30),   fold=(0, 0),   back=(42, 24), tail=(-135, 30), ear=(165, 30), head=0),
+    # 1: 앞발로 밀기 — 앞다리 하나는 뒤로 밀고 하나는 몸 밑을 짚는다. 뒷다리는 따라오는 중.
+    dict(lift=0, L=60, tilt=-4, arch=-2, front=(-35, -5), fold=(0, 0),   back=(20, 0),  tail=(-160, 18), ear=(186, -24), head=-5),
+    # 2: 뒷발 밀기 — 뒷다리는 뒤로 차고, 머리 든다. 뒤로 민 앞다리 하나가 발을 접으며 땅을 떠난다.
+    dict(lift=0, L=66, tilt=5,  arch=0,  front=(-25, 5),  fold=(-45, -45), back=(-26, -44), tail=(-160, -14), ear=(208, -34), head=5),
+    # 3: 공중 — 앞뒤로 쭉 뻗고 몸이 가장 길다. 다른 앞다리가 발을 접으며 따라온다. 귀가 뒤로 날린다.
+    dict(lift=7, L=72, tilt=6,  arch=1.5, front=(15, 50),  fold=(0, 0),   back=(-52, -34), tail=(-168, -8), ear=(222, -40), head=2),
+    # 4: 내려오기 — 아직 길지만 앞다리 둘을 앞으로 뻗어 디딜 준비를 한다.
+    dict(lift=4, L=68, tilt=-2, arch=1,  front=(35, 55),  fold=(0, 0),   back=(-42, -22), tail=(-163, 10), ear=(196, 34), head=-3),
 ]
 
 
@@ -99,16 +103,23 @@ def build(p, dy):
 
     # 다리: 짧고 뭉툭하게. 바깥 다리를 먼저, 안쪽 다리 관절은 살짝 어긋나게.
     LEG = 17.0
+    # 발을 접을 때 꺾이는 곳(다리 길이 비율). 다리 위쪽은 몸통에 묻히므로 몸 밖으로 나온 곳에서 꺾어야 보인다.
+    KNEE = 0.62
 
-    def leg(joint, ang, rr=3.7):
+    def seg(p0, ang, length):
         a = math.radians(ang)
-        dx, dy_ = math.sin(a) * LEG, math.cos(a) * LEG
-        foot = (joint[0] + dx * ct - dy_ * st, joint[1] + dx * st + dy_ * ct)
-        cv.capsule(joint, foot, rr, rr * 0.9)
+        dx, dy_ = math.sin(a) * length, math.cos(a) * length
+        return p0[0] + dx * ct - dy_ * st, p0[1] + dx * st + dy_ * ct
+
+    def leg(joint, ang, fold=0, rr=3.7):
+        knee = seg(joint, ang, LEG * KNEE)
+        foot = seg(knee, ang + fold, LEG * (1 - KNEE))
+        cv.capsule(joint, knee, rr, rr * 0.95)
+        cv.capsule(knee, foot, rr * 0.95, rr * 0.9)
         cv.circle((foot[0] + 1.0, foot[1] - 0.2), rr * 1.0)  # 발
 
     for k, ang in enumerate(p["front"]):
-        leg(B(L - 6 + k * 6, 4), ang)
+        leg(B(L - 6 + k * 6, 4), ang, p["fold"][k])
     for k, ang in enumerate(p["back"]):
         leg(B(3 + k * 6, 3), ang)
 

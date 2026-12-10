@@ -21,13 +21,14 @@ namespace Woodada.UI;
 /// 고양이 — CPU·메모리 고양이 카드(표시 · 미리보기 · 크기)와 색 칸 20개(기본 10 + 나만의 색 10).
 /// 옷장 — 러너 모음. 기록 — 달린 거리. 일반 — 모니터 · 전체 화면 · 메뉴 막대 생선 수 · 언어, 카드 아래 버전·의견 보내기.
 /// 냥뽑기 — 생선으로 스페셜 스킨 뽑기(꽝 있음). 뽑은 스킨은 고양이 탭 맨 아래 스킨 줄에서 입힌다.
+/// 한정 판매 — 기간 한정 스킨(산타냥·루돌프냥)을 생선으로 산다. 판매 기간에만 탭이 보인다. 둘 다 입히면 썰매를 탈 수 있고 버튼으로 합체·분리한다.
 /// 공지 — 홈페이지 docs/notices.json에서 받은 소식(NoticeBoard)과 의견 보내기.
 /// 개발용 빌드는 아직 공개하지 않은 스킨까지 보이고, 뽑기 탭에 개발용 도구가 붙는다.
 /// 바꾸는 즉시 오버레이에 반영하고 저장한다.
 /// </summary>
 internal sealed class SettingsWindow : Window
 {
-    public enum Page { Cats, Closet, Profile, General, Gacha, Notices }
+    public enum Page { Cats, Closet, Profile, General, Gacha, Limited, Notices }
 
     private readonly IPlatform _platform = PlatformServices.Current;
     private readonly SettingsStore _store;
@@ -76,6 +77,7 @@ internal sealed class SettingsWindow : Window
     // 스킨 칸 고양이가 제자리 달리기를 하도록 다시 그리는 타이머. 고양이 탭을 볼 때만 일한다.
     private readonly DispatcherTimer _skinTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly GameButton _gotoGacha = new(Loc.T("냥뽑기로 가기", "Go to Gacha")) { IsVisible = false, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly GameButton _gotoLimited = new(Loc.T("한정 판매로 가기", "Go to the sale")) { IsVisible = false, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
 
     // 냥뽑기 탭
     private readonly GachaStage _stage = new() { Height = 210 };
@@ -111,6 +113,15 @@ internal sealed class SettingsWindow : Window
     };
     private readonly TextBlock _resultBadgeText = new() { FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = GameArt.Brush(Colors.White) };
     private static readonly Color MissBadge = Color.FromRgb(0x8A, 0x93, 0xA1);
+
+    // 한정 판매 탭
+    private readonly SledStage _sledStage = new() { Height = 200 };
+    private readonly List<LimitedOffer> _offers = new();
+    private readonly TextBlock _sledNote = new();
+    private readonly GameButton _sledButton = new(Loc.T("썰매 태우기", "Ride the sled"), primary: true) { MinWidth = 96 };
+
+    /// <summary>한정 스킨 한 마리를 파는 카드와, 상태에 따라 바꾸는 부분.</summary>
+    private sealed record LimitedOffer(SkinInfo Info, SkinRunnerView View, PriceLabel Price, GameButton Buy, TextBlock Status, TextBlock Bonus);
 
     // 옷장 탭
     private readonly WrapPanel _runnerTiles = new() { Orientation = Orientation.Horizontal };
@@ -227,6 +238,11 @@ internal sealed class SettingsWindow : Window
         }
         if (page == Page.Closet) RefreshCloset();
         if (page == Page.Notices) OpenNotices();
+        if (page == Page.Limited)
+        {
+            _rewards.MarkLimitedTabOpened();
+            RefreshLimited();
+        }
         if (page != Page.Gacha && _heldRefund > 0)
         {
             // 연출 도중 다른 탭으로 가면 무대가 멈춘다. 돌려받은 생선을 띠에 바로 더해서 다른 탭의 생선 수와 맞춘다.
@@ -261,8 +277,15 @@ internal sealed class SettingsWindow : Window
     {
         if (_reveal is not null || SkinReveals.Create(skin) is not { } reveal) return;
         reveal.Fish = _rewards.Fish;
-        if (remember) reveal.CtaShown += () => _rewards.MarkRevealShown(skin);
-        reveal.GoToGacha += () => ShowPage(Page.Gacha);
+        // 연출을 같이 쓰는 스킨(산타냥·루돌프냥)은 한 번 보면 모두 본 것으로 적는다.
+        if (remember)
+            reveal.CtaShown += () =>
+            {
+                foreach (var s in SkinReveals.SharedWith(skin)) _rewards.MarkRevealShown(s);
+            };
+        // 한정 스킨은 냥뽑기가 아니라 한정 판매 탭에서 산다.
+        var shop = RewardCatalog.FindSkin(skin)?.Limited == true ? Page.Limited : Page.Gacha;
+        reveal.GoToShop += () => ShowPage(shop);
         reveal.Gone += () =>
         {
             _shell.Children.Remove(reveal);
@@ -279,6 +302,7 @@ internal sealed class SettingsWindow : Window
     private void RefreshNewDot()
     {
         if (_pages.TryGetValue(Page.Gacha, out var gacha)) gacha.Pill.Dot = _rewards.HasUnopenedNewSkin;
+        if (_pages.TryGetValue(Page.Limited, out var limited)) limited.Pill.Dot = _rewards.HasUnopenedLimitedSale;
         if (_pages.TryGetValue(Page.Notices, out var notices)) notices.Pill.Dot = NoticeBoard.Current.Any(n => !_working.ReadNotices.Contains(n.Id));
     }
 
@@ -322,7 +346,12 @@ internal sealed class SettingsWindow : Window
         AddPage(nav, Page.Profile, Loc.T("기록", "Stats"), BuildProfilePage());
         AddPage(nav, Page.General, Loc.T("일반", "General"), BuildGeneralPage());
         AddPage(nav, Page.Gacha, Loc.T("냥뽑기", "Cat Gacha"), BuildGachaPage());
+        // 한정 판매 탭은 파는 동안에만 보인다. 판매가 끝나도 산 스킨은 고양이 탭 스킨 줄에 그대로 남는다.
+        if (RewardCatalog.LimitedSaleOpen(DateTime.Now)) AddPage(nav, Page.Limited, Loc.T("한정 판매", "Limited"), BuildLimitedPage());
         AddPage(nav, Page.Notices, Loc.T("공지", "News"), BuildNoticesPage());
+        // 한정 판매 탭까지 일곱 개면 기본 너비(96)로는 창 폭(676)을 넘어 오른쪽 탭이 잘린다. 다 들어가게 줄인다.
+        double pillWidth = Math.Min(96, Math.Floor((Width - 24) / nav.Children.Count - 6));
+        foreach (var pill in nav.Children) pill.Width = pillWidth;
 
         var close = new GameButton(Loc.T("닫기", "Close")) { MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 6, 12, 12) };
         close.Click += (_, _) => Close();
@@ -461,7 +490,8 @@ internal sealed class SettingsWindow : Window
         _trialButtons.Children.Add(_trialCancel);
         page.Children.Add(BuildSkinRow());
         _gotoGacha.Click += (_, _) => ShowPage(Page.Gacha);
-        var hintButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _trialButtons, _gotoGacha } };
+        _gotoLimited.Click += (_, _) => ShowPage(Page.Limited);
+        var hintButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _trialButtons, _gotoGacha, _gotoLimited } };
         page.Children.Add(HintBox(_catsHint, hintButtons));
         return page;
     }
@@ -472,6 +502,7 @@ internal sealed class SettingsWindow : Window
         if (_trial is not null) return;
         _catsHint.Text = text;
         _gotoGacha.IsVisible = false;
+        _gotoLimited.IsVisible = false;
     }
 
     // 10칸 + 사이 9칸 = 676, 창 안쪽 폭에 딱 맞는다.
@@ -776,34 +807,44 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>
     /// 기본 모습 + 스킨들. 가진 칸은 고른 고양이 색으로 제자리 달리기를 하고, 없는 칸은 실루엣과 물음표다.
-    /// 스킨이 늘어도 한 줄에 들어오게 칸 너비를 나눠 갖는다.
+    /// 한 줄에 SkinColumns칸씩, 넘치면 아래 줄로 넘어간다. 칸 너비는 줄과 상관없이 같다.
+    /// 한정 판매 스킨은 파는 동안, 또는 이미 산 것만 보인다.
     /// </summary>
     private Control BuildSkinRow()
     {
-        var skins = RewardCatalog.AvailableSkins.Select(s => s.Skin).Prepend(RunnerSkin.None).ToList();
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",8,", skins.Select(_ => "*"))) };
-        foreach (var (skin, column) in skins.Select((s, i) => (s, i * 2)))
+        var now = DateTime.Now;
+        bool saleOpen = RewardCatalog.LimitedSaleOpen(now);
+        var limited = RewardCatalog.LimitedSkins.Where(s => saleOpen || _rewards.OwnsSkin(s.Skin)).Select(s => s.Skin).ToList();
+        var skins = RewardCatalog.GachaSkins.Select(s => s.Skin).Prepend(RunnerSkin.None).Concat(limited).ToList();
+        // 칸 사이 8px: 칸마다 4px 여백을 두고 바깥을 -4px 당겨 가장자리를 위 색 칸과 맞춘다(도감과 같은 방식).
+        var grid = new UniformGrid { Columns = SkinColumns, Margin = new Thickness(-4) };
+        foreach (var skin in skins)
         {
             var runner = new TreadmillRunner();
-            var tile = new ShopTile { Height = 84 };
-            Grid.SetColumn(tile, column);
+            var tile = new ShopTile { Height = 84, Margin = new Thickness(4) };
             tile.Art = (ctx, box, scaling) => DrawSkinTileArt(ctx, box, skin, runner, scaling);
             tile.Click += (_, _) => OnSkinClicked(skin);
             // 나갈 때 안내를 되돌리지 않는다. 없는 칸의 "뽑기로 가기" 버튼을 누르러 마우스를 옮겨도 남아 있게.
             tile.PointerEntered += (_, _) => ShowSkinHint(skin);
-            row.Children.Add(tile);
+            grid.Children.Add(tile);
             _skinTiles.Add((skin, tile));
         }
+        string note = limited.Count > 0
+            ? Loc.T("뽑기나 한정 판매로 얻어요. 색은 그대로 두고 겉모습만 바뀌어요", "From the gacha or the limited sale. They change the look and keep your color")
+            : Loc.T("뽑기로 얻어요. 색은 그대로 두고 겉모습만 바뀌어요", "Win them in the gacha. They change the look and keep your color");
         return new StackPanel
         {
-            Children = { SectionHeader(Loc.T("스페셜 스킨", "Special skins"), Loc.T("뽑기로 얻어요. 색은 그대로 두고 겉모습만 바뀌어요", "Win them in the gacha. They change the look and keep your color")), row },
+            Children = { SectionHeader(Loc.T("스페셜 스킨", "Special skins"), note), grid },
         };
     }
+
+    /// <summary>스킨 줄 한 줄의 칸 수. 칸이 넉넉해 "천사악마냥" 같은 긴 이름도 잘리지 않는다. 넘치면 두 줄이 된다.</summary>
+    private const int SkinColumns = 7;
 
     private void DrawSkinTileArt(DrawingContext ctx, Rect box, RunnerSkin skin, TreadmillRunner runner, double scaling)
     {
         double floor = box.Bottom - 8, height = Math.Min(28, box.Height * 0.5);
-        if (!_rewards.OwnsSkin(skin))
+        if (!_rewards.OwnsSkin(skin) && !IsLimited(skin))
         {
             SkinRunnerView.DrawStage(ctx, box, 6, light: false, floorInset: 8);
             var hint = _rewards.IsNewSkin(skin) ? RewardCatalog.FindSkin(skin)?.Accent : null;
@@ -829,8 +870,10 @@ internal sealed class SettingsWindow : Window
     {
         if (_page != Page.Cats) return;
         foreach (var (skin, tile) in _skinTiles)
-            if (_rewards.OwnsSkin(skin)) tile.Redraw();
+            if (_rewards.OwnsSkin(skin) || IsLimited(skin)) tile.Redraw();
     }
+
+    private static bool IsLimited(RunnerSkin skin) => RewardCatalog.FindSkin(skin)?.Limited == true;
 
     private void RefreshSkinTiles()
     {
@@ -838,10 +881,14 @@ internal sealed class SettingsWindow : Window
         foreach (var (skin, tile) in _skinTiles)
         {
             bool owned = _rewards.OwnsSkin(skin);
-            tile.Caption = skin == RunnerSkin.None ? Loc.T("기본 모습", "Default") : owned ? RewardCatalog.FindSkin(skin)!.Name : "???";
-            tile.LockedNote = owned ? null : Loc.T("뽑기에서 얻어요", "From the gacha");
+            // 한정 스킨은 숨기지 않는다. 사려면 무엇인지 보여야 하니 이름과 가격을 그대로 단다.
+            bool limited = IsLimited(skin);
+            tile.Caption = skin == RunnerSkin.None ? Loc.T("기본 모습", "Default") : owned || limited ? RewardCatalog.FindSkin(skin)!.Name : "???";
+            tile.Price = limited ? RewardCatalog.LimitedPrice : 0;
+            tile.LockedNote = owned || limited ? null : Loc.T("뽑기로 얻어요", "Gacha");
             tile.IsNew = !owned && _rewards.IsNewSkin(skin);
-            tile.State = !owned ? TileState.TooExpensive : skin == wearing ? TileState.Equipped : TileState.Owned;
+            tile.State = owned ? (skin == wearing ? TileState.Equipped : TileState.Owned)
+                : limited && _rewards.Fish >= RewardCatalog.LimitedPrice ? TileState.Buyable : TileState.TooExpensive;
             tile.Redraw();
         }
     }
@@ -851,11 +898,22 @@ internal sealed class SettingsWindow : Window
         if (_trial is not null || Selected is not { } r) return;
         bool wearing = RunnerSkins.Parse(r.Skin) == skin;
         _gotoGacha.IsVisible = false;
+        _gotoLimited.IsVisible = false;
         if (skin == RunnerSkin.None)
         {
             _catsHint.Text = wearing
                 ? Loc.T("기본 모습 — 지금 스킨 없이 달리고 있어요", "Default — running without a skin")
                 : Loc.T("기본 모습 — 눌러서 스킨을 벗어요", "Default — click to take the skin off");
+            return;
+        }
+        if (!_rewards.OwnsSkin(skin) && IsLimited(skin))
+        {
+            var limited = RewardCatalog.FindSkin(skin)!;
+            _catsHint.Text = Loc.T($"{limited.Name} — 크리스마스 한정이에요. 한정 판매에서 생선 {GameArt.FormatCount(RewardCatalog.LimitedPrice)}개로 데려와요",
+                $"{limited.Name} — a Christmas limited skin. Get it for {GameArt.FormatCount(RewardCatalog.LimitedPrice)} fish in the limited sale");
+            if (_rewards.BonusColorToGet(limited) is { } bonus)
+                _catsHint.Text += Loc.T($" ({bonus.Name} 색깔 덤)", $" (+ {bonus.Name} color)");
+            _gotoLimited.IsVisible = _pages.ContainsKey(Page.Limited);
             return;
         }
         if (!_rewards.OwnsSkin(skin))
@@ -948,7 +1006,7 @@ internal sealed class SettingsWindow : Window
         _dexCount.VerticalAlignment = VerticalAlignment.Bottom;
         page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { dexTitle, _dexCount } });
 
-        var skinsInDex = RewardCatalog.AvailableSkins;
+        var skinsInDex = RewardCatalog.GachaSkins;
         // 칸 사이 8px: 칸마다 4px 여백을 두고 바깥을 -4px 당겨 가장자리를 위 카드와 맞춘다.
         var dex = new UniformGrid { Columns = DexColumns, Margin = new Thickness(-4) };
         foreach (var info in skinsInDex)
@@ -983,11 +1041,16 @@ internal sealed class SettingsWindow : Window
             RefreshSkinTiles();
         };
 
-        // 새 스킨 등장 연출을 바로 다시 본다(본 것으로 적지 않는다). 연출이 있는 첫 스킨.
+        // 새 스킨 등장 연출을 바로 다시 본다(본 것으로 적지 않는다). 누를 때마다 다음 연출로 돌아간다.
+        var reveals = SkinReveals.All.ToArray();
+        int nextReveal = 0;
         var reveal = new GameButton(Loc.T("등장 연출", "Reveal"));
+        ToolTip.SetTip(reveal, Loc.T("누를 때마다 다음 스킨의 연출", "Next skin's reveal on each click"));
         reveal.Click += (_, _) =>
         {
-            if (SkinReveals.All.FirstOrDefault() is var skin && skin != RunnerSkin.None) ShowReveal(skin, remember: false);
+            if (reveals.Length == 0) return;
+            ShowReveal(reveals[nextReveal], remember: false);
+            nextReveal = (nextReveal + 1) % reveals.Length;
         };
 
         var title = Label(Loc.T("개발용", "Dev"), GameArt.FontBody, Color.FromRgb(0x8A, 0x64, 0x10), FontWeight.Bold);
@@ -1018,7 +1081,7 @@ internal sealed class SettingsWindow : Window
 
     private void RefreshGacha()
     {
-        var all = RewardCatalog.AvailableSkins;
+        var all = RewardCatalog.GachaSkins;
         var left = all.Where(s => !Revealed(s.Skin)).ToList();
         bool done = left.Count == 0;
         bool free = _devFree.IsChecked == true;
@@ -1331,6 +1394,214 @@ internal sealed class SettingsWindow : Window
         }
         EditRunner(r.Id, x => x.SpriteId = sprite.Id);
         RefreshCloset();
+    }
+
+
+    // ───────────────────────── 한정 판매 탭 ─────────────────────────
+
+    /// <summary>
+    /// 맨 위 무대에서 썰매가 달리고, 그 아래 한정 스킨 카드(그림·설명·가격·데려오기)가 나란히, 맨 아래에 썰매 보너스 안내와 "썰매 태우기"가 있다.
+    /// 산 스킨은 고양이 탭 스킨 줄에서 입히고, 버튼으로 썰매 합체·분리를 전환한다.
+    /// </summary>
+    private Control BuildLimitedPage()
+    {
+        var page = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+        _sledStage.Title = Loc.T("크리스마스 한정 판매", "Christmas limited sale");
+        _sledStage.Subtitle = SalePeriodText();
+        page.Children.Add(new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = _sledStage });
+
+        var offers = RewardCatalog.LimitedSkins;
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",10,", offers.Select(_ => "*"))), Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var (info, i) in offers.Select((o, i) => (o, i)))
+        {
+            var card = BuildOfferCard(info);
+            Grid.SetColumn(card, i * 2);
+            row.Children.Add(card);
+        }
+        page.Children.Add(row);
+
+        var title = Label(Loc.T("썰매 보너스", "Sled bonus"), GameArt.FontSection, GameArt.Text, FontWeight.Bold);
+        var about = Label(Loc.T(
+                "루돌프냥이 썰매를 끌고 산타냥이 타요. 속도는 루돌프냥, 선물은 산타냥 쪽 사용률을 따라요. 가끔 하늘로 날아올라요. 타는 중 버튼을 누르면 각자 달려요.",
+                "Rudolph pulls the sled and Santa rides it. Speed follows Rudolph's metric, gifts follow Santa's, and sometimes they fly. Click Riding to let them run separately."),
+            GameArt.FontBody, GameArt.SubText);
+        about.TextWrapping = TextWrapping.Wrap;
+        about.Margin = new Thickness(0, 3, 12, 0);
+        _sledNote.FontSize = GameArt.FontBody;
+        _sledNote.FontWeight = FontWeight.Bold;
+        _sledNote.Foreground = GameArt.Brush(GameArt.Accent);
+        _sledNote.TextWrapping = TextWrapping.Wrap;
+        _sledNote.Margin = new Thickness(0, 4, 12, 0);
+        _sledButton.VerticalAlignment = VerticalAlignment.Center;
+        _sledButton.Click += (_, _) => RideSled();
+        var sledGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        sledGrid.Children.Add(new StackPanel { Children = { title, about, _sledNote } });
+        Grid.SetColumn(_sledButton, 1);
+        sledGrid.Children.Add(_sledButton);
+        page.Children.Add(new CardPanel { Margin = new Thickness(0, 10, 0, 0), Child = sledGrid });
+
+        RefreshLimited();
+        return page;
+    }
+
+    private Control BuildOfferCard(SkinInfo info)
+    {
+        // 팔기 전에도 무슨 스킨인지 보여야 하니 가진 것처럼 달리게 한다(산타냥은 선물을 던지고, 루돌프냥은 코가 차례로 밝아진다).
+        var view = new SkinRunnerView { Skin = info.Skin, Owned = true, Height = 84 };
+        var name = Label(info.Name, GameArt.FontTitle, GameArt.Text, FontWeight.Bold);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var badge = new Border
+        {
+            Background = GameArt.Brush(GameArt.NewBadge), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = Loc.T("크리스마스 한정", "Christmas only"), FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = GameArt.Brush(Colors.White) },
+        };
+        var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { name, badge } };
+        var desc = Label(info.Description, GameArt.FontBody, GameArt.SubText);
+        desc.TextWrapping = TextWrapping.Wrap;
+        desc.Margin = new Thickness(0, 3, 0, 0);
+        desc.MinHeight = 54;
+
+        // 덤 색이 있으면(루돌프냥의 삼색) 색 동그라미와 함께 알린다. 문구는 RefreshLimited가 가진 것에 맞춰 채운다.
+        var bonusText = Label("", GameArt.FontBody, GameArt.SubText, FontWeight.Bold);
+        bonusText.VerticalAlignment = VerticalAlignment.Center;
+        var bonusColor = RewardCatalog.BonusColorOf(info);
+        var bonusLine = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            IsVisible = bonusColor is not null,
+        };
+        if (bonusColor is not null)
+            bonusLine.Children.Add(new Border
+            {
+                Width = 13, Height = 13, CornerRadius = new CornerRadius(6.5), VerticalAlignment = VerticalAlignment.Center,
+                Background = GameArt.Brush(Color.Parse(bonusColor.Hex)),
+                BorderBrush = GameArt.Brush(Color.FromArgb(60, 0, 0, 0)), BorderThickness = new Thickness(1),
+            });
+        bonusLine.Children.Add(bonusText);
+
+        var status = Label("", GameArt.FontBody, GameArt.Good, FontWeight.Bold);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        status.TextWrapping = TextWrapping.Wrap;
+        var price = new PriceLabel { Price = RewardCatalog.LimitedPrice, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        var buy = new GameButton(Loc.T("데려오기", "Get it"), primary: true) { MinWidth = 88, VerticalAlignment = VerticalAlignment.Center };
+        buy.Click += (_, _) => BuyLimited(info);
+        var buyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8, 0, 0) };
+        buyRow.Children.Add(status);
+        Grid.SetColumn(price, 1);
+        buyRow.Children.Add(price);
+        Grid.SetColumn(buy, 2);
+        buyRow.Children.Add(buy);
+
+        _offers.Add(new LimitedOffer(info, view, price, buy, status, bonusText));
+        // 덤 줄이 한 카드에만 있어도 두 카드의 데려오기 버튼이 같은 높이에 오게, 버튼 줄은 카드 맨 아래에 붙인다.
+        var content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
+        var stage = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = view };
+        foreach (var (part, row) in new Control[] { stage, nameLine, desc, bonusLine, buyRow }.Select((c, i) => (c, i)))
+        {
+            Grid.SetRow(part, row);
+            content.Children.Add(part);
+        }
+        return new CardPanel { Child = content };
+    }
+
+    /// <summary>"12월 31일까지 · 25일 남았어요". 개발용 빌드에서 기간 밖이면 그렇다고 적는다.</summary>
+    private static string SalePeriodText()
+    {
+        var today = DateTime.Today;
+        var last = RewardCatalog.LimitedSaleEnd.AddDays(-1);
+        string until = Loc.T($"{last.Month}월 {last.Day}일까지", $"Until {last:MMM d}");
+        if (today < RewardCatalog.LimitedSaleStart || today > last)
+            return Loc.T($"{until} · 개발용이라 기간 밖에도 열려 있어요", $"{until} · open outside the period in the dev build");
+        int days = (int)(RewardCatalog.LimitedSaleEnd - today).TotalDays;
+        return days <= 1
+            ? Loc.T($"{until} · 오늘이 마지막 날이에요", $"{until} · today is the last day")
+            : Loc.T($"{until} · {days}일 남았어요", $"{until} · {days} days left");
+    }
+
+    /// <summary>카드의 데려오기 버튼·가격과 썰매 보너스 줄을 지금 생선 수·가진 스킨·입힌 스킨에 맞춘다.</summary>
+    private void RefreshLimited()
+    {
+        if (!_pages.ContainsKey(Page.Limited) && _offers.Count == 0) return;
+        bool open = RewardCatalog.LimitedSaleOpen(DateTime.Now);
+        long fish = _rewards.Fish;
+        foreach (var offer in _offers)
+        {
+            bool owned = _rewards.OwnsSkin(offer.Info.Skin);
+            bool canPay = fish >= RewardCatalog.LimitedPrice;
+            offer.Price.IsVisible = !owned;
+            offer.Price.Affordable = canPay;
+            offer.Buy.Text = owned ? Loc.T("데려왔어요", "Got it") : !open ? Loc.T("판매가 끝났어요", "Sale ended")
+                : canPay ? Loc.T("데려오기", "Get it") : Loc.T("생선이 모자라요", "Not enough fish");
+            offer.Buy.IsEnabled = !owned && open && canPay;
+            offer.Status.Text = owned ? Loc.T("고양이 탭에서 입혀요", "Wear it in the Cats tab") : "";
+            if (RewardCatalog.BonusColorOf(offer.Info) is { } bonus)
+            {
+                bool getsBonus = !owned && _rewards.BonusColorToGet(offer.Info) is not null;
+                offer.Bonus.Text = owned ? Loc.T($"{bonus.Name} 색깔을 입히면 더 잘 어울려요", $"Looks best in {bonus.Name}")
+                    : getsBonus ? Loc.T($"덤으로 {bonus.Name} 색깔도 드려요", $"Comes with the {bonus.Name} color")
+                    : Loc.T($"덤: {bonus.Name} 색깔 (이미 갖고 있어요)", $"Bonus: {bonus.Name} color (already yours)");
+                offer.Bonus.Foreground = GameArt.Brush(getsBonus ? GameArt.Accent : GameArt.SubText);
+            }
+        }
+        RefreshSledBonus();
+    }
+
+    /// <summary>썰매 보너스 줄: 둘 다 있는지, 이미 타고 있는지에 따라 안내와 "썰매 태우기" 버튼을 바꾼다.</summary>
+    private void RefreshSledBonus()
+    {
+        bool both = _rewards.OwnsSkin(RunnerSkin.Santa) && _rewards.OwnsSkin(RunnerSkin.Rudolph);
+        var (deer, santa) = _working.SuggestedSledPair();
+        var (equippedDeer, equippedSanta) = _working.EquippedSledPair();
+        bool equipped = equippedDeer is not null && equippedSanta is not null;
+        bool riding = _working.SledEnabled && equipped;
+        _sledButton.IsEnabled = both && (equipped || (deer is not null && santa is not null));
+        _sledButton.Text = riding ? Loc.T("타는 중", "Riding") : Loc.T("썰매 태우기", "Ride the sled");
+        if (riding)
+            _sledNote.Text = Loc.T("썰매를 타고 있어요. [타는 중]을 누르면 두 고양이가 따로 달려요.",
+                "They're riding! Click Riding to let both cats run separately.");
+        else if (!both)
+            _sledNote.Text = Loc.T("둘 다 데려오면 탈 수 있어요", "Get both to ride");
+        else if (deer is null || santa is null)
+            _sledNote.Text = Loc.T("고양이가 두 마리 있어야 해요", "You need two cats");
+        else if (equipped)
+            _sledNote.Text = Loc.T("각자 달리는 중이에요. 썰매 태우기를 누르면 다시 함께 달려요.",
+                "They're running separately. Click Ride the sled to reunite them.");
+        else if (SledDeerColor() is { } color)
+            _sledNote.Text = Loc.T($"누르면 {RunnerName(deer)}는 루돌프냥과 {color.Name} 색깔, {RunnerName(santa)}는 산타냥을 입어요",
+                $"Click to dress the {RunnerName(deer)} as Rudolph in {color.Name} and the {RunnerName(santa)} as Santa");
+        else
+            _sledNote.Text = Loc.T($"누르면 {RunnerName(deer)}는 루돌프냥, {RunnerName(santa)}는 산타냥을 입어요",
+                $"Click to dress the {RunnerName(deer)} as Rudolph and the {RunnerName(santa)} as Santa");
+    }
+
+    /// <summary>
+    /// 썰매 태우기로 끄는 고양이에 같이 입힐 색: 루돌프냥을 살 때 덤으로 주는 색(삼색)이다. 순록처럼 갈색이라 잘 어울린다.
+    /// 그 색이 없으면(덤이 생기기 전에 산 개발용 데이터 등) null이라 고른 색을 그대로 둔다.
+    /// </summary>
+    private PresetColor? SledDeerColor() =>
+        RewardCatalog.FindSkin(RunnerSkin.Rudolph) is { } info && RewardCatalog.BonusColorOf(info) is { } color && _rewards.Owns(color)
+            ? color : null;
+
+    private async void BuyLimited(SkinInfo info)
+    {
+        if (_rewards.OwnsSkin(info.Skin) || _rewards.Fish < RewardCatalog.LimitedPrice) return;
+        string question = Loc.T($"{info.Name}을 생선 {GameArt.FormatCount(RewardCatalog.LimitedPrice)}개로 데려올까요?",
+            $"Get {info.Name} for {GameArt.FormatCount(RewardCatalog.LimitedPrice)} fish?");
+        if (_rewards.BonusColorToGet(info) is { } bonus)
+            question += Loc.T($"\n덤으로 {bonus.Name} 색깔도 드려요.", $"\nThe {bonus.Name} color comes with it.");
+        if (!await ConfirmPurchaseAsync(question, RewardCatalog.LimitedPrice)) return;
+        if (!_rewards.TryBuyLimitedSkin(info.Skin)) return;
+        RefreshLimited();
+        // 덤 색이 생겼을 수 있으니 고양이 탭의 색 칸도 다시 그린다(스킨 칸도 같이 그린다).
+        RefreshShop();
+    }
+
+    /// <summary>합체/분리 전환. 두 스킨의 보유와 장착은 유지하며 탑승 여부만 저장한다.</summary>
+    private void RideSled()
+    {
+        bool both = _rewards.OwnsSkin(RunnerSkin.Santa) && _rewards.OwnsSkin(RunnerSkin.Rudolph);
+        if (_working.ToggleSled(both, SledDeerColor()?.Hex)) CommitAndRefresh();
     }
 
     // ───────────────────────── 기록 탭 ─────────────────────────
@@ -1714,6 +1985,8 @@ internal sealed class SettingsWindow : Window
         // 기록을 보는 중에 표시 여부가 바뀌면 표의 "(숨김)"도 따라가게 한다.
         if (_page == Page.Profile) BuildRunnerStatRows();
         if (_page == Page.Closet) RefreshCloset();
+        // 트레이 메뉴에서 스킨·표시 여부를 바꿔도 썰매 보너스 줄이 따라가게 한다.
+        RefreshLimited();
     }
 
     private void LoadMonitors()
@@ -1748,6 +2021,7 @@ internal sealed class SettingsWindow : Window
         if (_trial is not null) UpdateTrialBar();
         if (_page == Page.Closet) RefreshCloset();
         if (_page == Page.Gacha) RefreshGacha();
+        if (_page == Page.Limited) RefreshLimited();
     }
 
     private void SetEnabled(string id, bool enabled) => EditRunner(id, r => r.Enabled = enabled);
@@ -1766,6 +2040,7 @@ internal sealed class SettingsWindow : Window
         Commit();
         RefreshCards();
         RefreshShop();
+        RefreshLimited();
     }
 
     private void Commit() => _store.Update(_working.Clone());
@@ -1775,7 +2050,8 @@ internal sealed class SettingsWindow : Window
         // 내가 방금 저장한 값이면 화면과 같으므로, 창 밖에서 바뀔 수 있는 값(표시 여부, 개발용 트레이의 스킨)만
         // 비교해서 다를 때만 다시 읽는다. 다시 읽지 않으면 이 창이 들고 있던 옛 값으로 다음 저장 때 덮어쓴다.
         var current = _store.Current;
-        bool differs = current.Runners.Count != _working.Runners.Count ||
+        bool differs = current.SledEnabled != _working.SledEnabled ||
+                       current.Runners.Count != _working.Runners.Count ||
                        current.Runners.Zip(_working.Runners).Any(p =>
                            p.First.Enabled != p.Second.Enabled || p.First.Skin != p.Second.Skin);
         if (!differs) return;
@@ -1789,6 +2065,7 @@ internal sealed class SettingsWindow : Window
         RefreshWallet();
         RefreshCards();
         RefreshGacha();
+        RefreshLimited();
     }
 
     public static string RunnerName(RunnerConfig r) => $"{MetricName(r.Metric)} {SpriteRegistry.Get(r.SpriteId).DisplayName}";

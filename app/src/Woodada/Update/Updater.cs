@@ -62,7 +62,7 @@ internal static partial class Updater
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
 
     /// <summary>로컬 빌드(0.0.0)나 dotnet run은 릴리즈로 덮어쓰면 안 되므로 업데이트하지 않는다.</summary>
-    public static bool IsReleaseBuild => Current > new Version(0, 0, 0);
+    public static bool IsReleaseBuild => false; // Fork: never install an upstream executable automatically.
 
     /// <summary>예전 버전이 "마지막 확인 시각"을 남기던 파일. 이제 켜질 때마다 확인하므로 쓰지 않고, 남아 있으면 지운다.</summary>
     private static readonly string LegacyLastCheckPath = Path.Combine(AppInfo.DataFolder, "update-check.txt");
@@ -275,6 +275,7 @@ internal static partial class Updater
     /// </summary>
     public static bool TryRunInstaller(string[] args)
     {
+        if (!IsReleaseBuild) return false;
         int i = Array.IndexOf(args, InstallArg);
         if (i < 0 || i + 1 >= args.Length) return false;
         string target = args[i + 1];

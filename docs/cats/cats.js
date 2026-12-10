@@ -186,6 +186,100 @@
     ctx.restore();
   }
 
+  // 크리스마스 한정(산타냥·루돌프냥) 무대: 눈 내리는 겨울밤. 앱 등장 연출(Sprites/Skins/ChristmasReveal.cs)처럼
+  // 별·커다란 달·소나무 언덕·달빛 받은 눈밭. drawArcade와 인자가 같고, scroll(바닥이 흘러간 양)만큼 소나무·눈밭이 지나간다.
+  // moon: {x, y, r}로 달 자리를 정한다(공유 이미지는 큰 제목을 피해 옮긴다). 없으면 무대 기본 자리.
+  function drawWinter(ctx, w, h, floorH, t, scroll, moon) {
+    const hz = h - floorH, TAU = Math.PI * 2;
+    const sky = ctx.createLinearGradient(0, 0, 0, hz);
+    sky.addColorStop(0, '#050816'); sky.addColorStop(1, '#1f3160');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hz);
+
+    // 별
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 64; i++) {
+      ctx.globalAlpha = 0.2 + 0.55 * hash(i + 7) * (0.6 + 0.4 * Math.sin(t * 2 + i));
+      const s = hash(i + 31) > 0.85 ? 2 : 1.3;
+      ctx.fillRect(Math.round(hash(i) * w), Math.round(hash(i + 99) * hz * 0.8), s, s);
+    }
+    ctx.globalAlpha = 1;
+
+    // 달: 이름표(왼쪽 위)·말풍선(오른쪽 위) 사이 조금 오른쪽
+    const mr = moon ? moon.r : clamp(hz * 0.16, 14, 60), mx = moon ? moon.x : w * 0.64, my = moon ? moon.y : hz * 0.34;
+    let g = ctx.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 3.6);
+    g.addColorStop(0, 'rgba(255,240,200,.32)'); g.addColorStop(0.4, 'rgba(170,195,245,.12)'); g.addColorStop(1, 'rgba(160,185,240,0)');
+    ctx.fillStyle = g; ctx.fillRect(mx - mr * 3.6, my - mr * 3.6, mr * 7.2, mr * 7.2);
+    g = ctx.createRadialGradient(mx - mr * 0.25, my - mr * 0.3, mr * 0.1, mx, my, mr);
+    g.addColorStop(0, '#fffbea'); g.addColorStop(0.8, '#f6e6bc'); g.addColorStop(1, '#e6d09c');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(201,178,128,.25)';
+    for (const [dx, dy, r] of [[-0.3, -0.2, 0.2], [0.26, 0.24, 0.27], [-0.12, 0.46, 0.12], [0.42, -0.36, 0.1]]) {
+      ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, TAU); ctx.fill();
+    }
+
+    // 먼 언덕과 소나무 그림자. 바닥보다 천천히 지나간다.
+    const hillY = x => hz - hz * (0.1 + 0.035 * Math.sin(x / (w * 0.13) + 0.6) + 0.02 * Math.sin(x / (w * 0.05) + 2));
+    const hillOff = scroll * 4;
+    ctx.fillStyle = '#1b2849';
+    ctx.beginPath(); ctx.moveTo(0, hz);
+    for (let x = 0; x <= w + 8; x += 8) ctx.lineTo(x, hillY(x + hillOff));
+    ctx.lineTo(w, hz); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0f1730';
+    const gap = clamp(w / 13, 40, 90), pineOff = (scroll * 7) % (gap * 16);
+    for (let i = 0; i < 16; i++) {
+      let x = i * gap + hash(i + 40) * gap * 0.6 - pineOff;
+      if (x < -gap) x += gap * 16;
+      if (x > w + gap) continue;
+      const ph = hz * (0.12 + 0.08 * hash(i + 60)), base = hillY(x + hillOff) + 3;
+      for (let k = 0; k < 3; k++) {
+        const top = base - ph + k * ph * 0.26, bottom = base - ph * 0.28 + k * ph * 0.3, half = ph * 0.42 * (0.55 + k * 0.25);
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, bottom); ctx.lineTo(x - half, bottom); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // 달빛 받은 눈밭
+    const snow = ctx.createLinearGradient(0, hz, 0, h);
+    snow.addColorStop(0, '#4a5f8f'); snow.addColorStop(0.35, '#26355e'); snow.addColorStop(1, '#0d1428');
+    ctx.fillStyle = snow; ctx.fillRect(0, hz, w, floorH);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, hz, w, floorH); ctx.clip();
+    // 바닥이 흘러가는 것이 보이게 옅은 눈결 줄(아케이드 바닥 줄과 같은 원근)
+    ctx.strokeStyle = 'rgba(190,210,250,.13)'; ctx.lineWidth = 1.5;
+    const off = fract(scroll);
+    for (let k = 0; k < 7; k++) {
+      const y = hz + Math.pow((k + off) / 7, 2.2) * floorH;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    // 눈밭 반짝이
+    const span = w + 40, glit = (scroll * floorH * 0.5) % span;
+    ctx.fillStyle = '#e4edff';
+    for (let i = 0; i < 48; i++) {
+      let x = hash(i + 200) * span - glit;
+      if (x < -20) x += span;
+      const d = hash(i + 300), y = hz + 4 + d * d * (floorH - 8);
+      ctx.globalAlpha = (0.2 + 0.7 * Math.max(0, Math.sin(t * (1.5 + hash(i) * 2.5) + i))) * (1 - 0.5 * d);
+      const r = 0.8 + 1.2 * (1 - d);
+      ctx.fillRect(x - r / 2, y - r / 2, r, r);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.shadowColor = 'rgba(200,225,255,.9)'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#dce8ff'; ctx.fillRect(0, hz - 1, w, 2);
+    ctx.restore();
+
+    // 내리는 눈
+    ctx.fillStyle = '#f4f8ff';
+    for (let i = 0; i < 70; i++) {
+      const v = 14 + hash(i + 500) * 26, r = 0.7 + hash(i + 600) * 1.6;
+      const y = (hash(i + 700) * (h + 10) + t * v) % (h + 10) - 5;
+      const x = ((hash(i + 800) * w + Math.sin(t * 0.8 + i) * 10 - scroll * 6) % w + w) % w;
+      ctx.globalAlpha = 0.45 + 0.4 * hash(i + 900);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ───────── 스페셜 스킨 ───────── */
   // ── 스페셜 스킨 시작 ── Copyright (c) 2026 Hyuntae Jeong. All rights reserved.
   // 여기서 "스페셜 스킨 끝"까지는 MIT License 적용 대상이 아닙니다. 사용 조건: app/src/Woodada/Sprites/Skins/LICENSE
@@ -875,6 +969,586 @@
     drawNeon(ctx, NEON.still[1], x, y, dpr, 1, u, 1);
   }
 
+  // 산타냥·루돌프냥 (Sprites/Skins/ChristmasSkin.cs): 크리스마스 기간 한정 스킨. 색·좌표·공식은 앱과 같다.
+  //  · 산타냥: 산타 모자, 벨트 산타복(목둘레·소매 끝 흰 털, 검은 벨트와 금 버클), 등에 초록 자루. 자루에서 선물을 뒤로 던지고,
+  //    바닥에 떨어진 선물은 뚜껑이 튀며 색종이가 터진다. 사용률이 높을수록 자주 던진다(7초 → 1.8초, 80%를 넘으면 가끔 하나 더).
+  //  · 루돌프냥: 몽글 뿔, 빨간 목줄과 금방울, 빨간 코. 코는 숨 쉬듯 빛나다 55%부터 앞길을 비추고, 70%를 넘으면 반짝반짝 깜빡인다.
+  //    50%를 넘으면 방울에서 음표가 나온다. 썰매(두 마리가 같이 입을 때)는 홈페이지에서 보여 주지 않는다.
+  // 부품 좌표는 앱처럼 고양이 프레임 픽셀(키 73) 기준이다. 홈페이지 마스크는 앱 프레임 둘레에 1px씩 여백을 둬서(키 75) 1px 밀어 그린다.
+  const XMAS = {
+    hat: '#D6283B', hatDark: '#97142A', hatLight: '#EE5A66', hatEdge: 'rgba(90,8,20,.55)', fur: '#FFFFFF', furShade: '#D9D2C6',
+    belt: '#26262B', gold: '#E8B53A', goldDark: '#8C6210',
+    sack: '#2F7A4D', sackDark: '#1B4D31', sackLight: '#4FA06E',
+    antlerNear: '#C98B55', antlerNearEdge: '#6B4122', antlerFar: '#B97D4A', antlerFarEdge: '#5E3719', antlerShine: '#F2C996',
+    collar: '#C62B36', collarEdge: '#6E0F18', bell: '#F2C14E', bellEdge: '#8A5A12', bellShine: '#FFF1B8',
+    noseEdge: '#8A0A16', noseDim: '#D81B2B', noseLit: '#FF3A44', noseShineDim: '#FF8A8A', noseShineLit: '#FFD6D6',
+    glow: '255,60,55', beam: '255,70,60', note: '247,212,106', poof: '255,240,190',
+    gifts: [['#D6283B', '#F2C14E'], ['#2F7A4D', '#F05A64'], ['#F4F1EA', '#D6283B'], ['#E8B53A', '#2F7A4D'], ['#3D72C2', '#F4F1EA']], // 상자, 리본
+    confetti: ['#D6283B', '#2F9A5F', '#F2C14E', '#FFFFFF', '#5B8FE0'],
+    giftSlow: 7, giftFast: 1.8, demoEvery: 2.4, maxBits: 220, burst: 16, maxGifts: 4,
+    noteSlow: 1.5, noteFast: 0.45, noteFrom: 0.5, beamFrom: 0.55, beamFull: 0.8, blinkFrom: 0.7,
+    demoLevels: [0.3, 0.65, 0.9], demoStep: 4,
+    // 앱 도감·냥뽑기 무대 몸색(RewardCatalog.ShowcaseColor): 산타냥은 하얀 고양이, 루돌프냥은 갈색
+    santaBody: '#ECE7DF', rudolphBody: '#C9825B',
+  };
+  const XMAS_H = 73, TAU = Math.PI * 2;
+  const XMAS_LIVE = { gifts: 0, confetti: 0, clock: 0 }; // 무대 고양이가 지금 띄운 선물·색종이 수와 시계(능력치용)
+  const XMAS_CACHE = new Map();
+  const xRand = (a, b) => a + Math.random() * (b - a);
+  const xSeg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const xHash = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  // 산타냥 선물 간격(초), 루돌프냥 코 밝기(0~1)·앞길 빛 세기·음표 간격. 앱 공식 그대로.
+  const giftEvery = level => lerp(XMAS.giftSlow, XMAS.giftFast, clamp(level, 0, 1));
+  const noseBright = (level, t) => level >= XMAS.blinkFrom
+    ? 0.3 + 0.7 * clamp(Math.sin(t * TAU * 2.2) * 2.5 + 0.5, 0, 1)
+    : clamp(0.45 + 0.4 * level + 0.12 * Math.sin(t * 2.4), 0, 1);
+  const beamStrength = (level, bright) => xSeg(level, XMAS.beamFrom, XMAS.beamFull) * bright;
+  const noteEvery = level => lerp(XMAS.noteSlow, XMAS.noteFast, xSeg(level, XMAS.noteFrom, 1));
+  // 모자 끝이 꺾인 방향(0 위, π/2 뒤). 바쁠수록 바람에 덜 눕고 꼿꼿해지며, 달리는 박자에 흔들린다.
+  const hatPhi = (level, ph) => lerp(2.05, 1.4, clamp(level, 0, 1)) + 0.16 * Math.sin(ph - 1.1);
+
+  // 프레임마다 부품 자리(앱 FrameSprite.FindAnchors와 같은 방법): 눈 구멍 중 가장 큰 둘의 가운데와 기울기, 등선 위 자루 자리.
+  // 좌표는 앱 프레임 픽셀(마스크 좌표 - 1). 산타복을 자를 몸 윤곽(눈 구멍은 비운 것)도 같이 만든다.
+  function xmasAnchors(masks) {
+    if (masks.xmas) return masks.xmas;
+    masks.xmas = masks.map(m => {
+      const W = m.w, H = m.h, w = W - 2, h = H - 2;
+      const sd = m.sil.getContext('2d').getImageData(0, 0, W, H).data, ed = m.eye.getContext('2d').getImageData(0, 0, W, H).data;
+      const alpha = new Uint8Array(w * h), hole = new Uint8Array(w * h);
+      const body = mk(W, H), bx = body.getContext('2d'), bd = bx.createImageData(W, H);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        // 마스크에서 눈 구멍은 몸(sil)과 눈(eye) 둘 다 꽉 찬 곳이다
+        const k = ((y + 1) * W + x + 1) * 4, i = y * w + x;
+        hole[i] = sd[k + 3] === 255 && ed[k + 3] === 255 ? 1 : 0;
+        alpha[i] = hole[i] ? 0 : sd[k + 3];
+        bd.data[k] = bd.data[k + 1] = bd.data[k + 2] = 255; bd.data[k + 3] = alpha[i];
+      }
+      bx.putImageData(bd, 0, 0);
+      const blobs = mask => {
+        const seen = new Uint8Array(w * h), out = [];
+        for (let s = 0; s < mask.length; s++) {
+          if (!mask[s] || seen[s]) continue;
+          const cells = [s];
+          seen[s] = 1;
+          for (let q = 0; q < cells.length; q++) {
+            const i = cells[q], x = i % w, y = (i / w) | 0;
+            for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+              if (j >= 0 && mask[j] && !seen[j]) { seen[j] = 1; cells.push(j); }
+            }
+          }
+          let sx = 0, sy = 0;
+          for (const i of cells) { sx += i % w; sy += (i / w) | 0; }
+          out.push({ n: cells.length, cells, x: sx / cells.length, y: sy / cells.length });
+        }
+        return out;
+      };
+      // 눈: 작은 구멍 중 머리 쪽(오른쪽)에 있는 것을 1px 넓힌다. 고양이는 귀 안쪽도 구멍이라 가장 큰 둘만 눈으로 쓴다.
+      const eye = new Uint8Array(w * h);
+      for (const b of blobs(hole)) if (b.n <= w * h / 100 && b.x >= w * 0.55) for (const i of b.cells) eye[i] = 1;
+      const grown = eye.slice();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!eye[y * w + x]) continue;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h) grown[ny * w + nx] = 1;
+        }
+      }
+      const eyes = blobs(grown).sort((p, q) => q.n - p.n);
+      const [back, front] = eyes.length >= 2 ? (eyes[0].x <= eyes[1].x ? [eyes[0], eyes[1]] : [eyes[1], eyes[0]])
+        : eyes.length ? [eyes[0], { x: eyes[0].x + 1, y: eyes[0].y }] : [{ x: w * 0.82, y: h * 0.33 }, { x: w * 0.82 + 1, y: h * 0.33 }];
+      const top = [];
+      let tailX = -1;
+      for (let x = 0; x < w; x++) {
+        top[x] = h;
+        for (let y = 0; y < h; y++) if (alpha[y * w + x] >= 128) { top[x] = y; break; }
+        if (tailX < 0 && top[x] < h) tailX = x;
+      }
+      const Top = x => top[clamp(Math.round(x), 0, w - 1)];
+      const eyeMid = { x: (back.x + front.x) / 2, y: (back.y + front.y) / 2 };
+      // 자루 자리: 두 눈 가운데에서 44만큼 뒤 등선
+      const seatX = eyeMid.x - Math.min(44, (eyeMid.x - Math.max(0, tailX)) * 0.55);
+      return {
+        w, h, alpha, body, eye: eyeMid, tilt: Math.atan2(front.y - back.y, front.x - back.x),
+        seat: { x: seatX, y: Top(seatX) }, seatAngle: Math.atan2(Top(seatX + 8) - Top(seatX - 8), 16) * 0.6,
+      };
+    });
+    return masks.xmas;
+  }
+  // 머리 좌표(두 눈 가운데가 0, 두 눈을 잇는 선이 x축) → 프레임 픽셀
+  function xHead(a, lx, ly) {
+    const c = Math.cos(a.tilt), s = Math.sin(a.tilt);
+    return [a.eye.x + lx * c - ly * s, a.eye.y + lx * s + ly * c];
+  }
+
+  // 산타복이 덮는 곳(앱 ChristmasSkin.CatSuits, 프레임 픽셀, 오른쪽을 볼 때). 허리 밑단은 xHem이 둥글게 잇는다.
+  const xP = (...v) => { const o = []; for (let i = 0; i < v.length; i += 2) o.push([v[i], v[i + 1]]); return o; };
+  function xHem(front) {
+    const b = front[0], f = front[front.length - 1], p1 = [b[0] + 1.5, b[1] + (f[1] - b[1]) * 0.7], p2 = [b[0] + (f[0] - b[0]) * 0.35, f[1] + 1];
+    const pts = front.slice();
+    for (let i = 1; i < 24; i++) {
+      const t = 1 - i / 24, m = 1 - t, c = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t];
+      pts.push([0, 1].map(j => c[0] * b[j] + c[1] * p1[j] + c[2] * p2[j] + c[3] * f[j]));
+    }
+    return pts;
+  }
+  const XMAS_SUITS = [
+    { poly: xHem(xP(54, 11, 124, 11, 124, 51, 98, 51, 98, 64, 78, 64)), cuffs: [xP(98, 52, 98, 63), xP(79, 63.5, 96, 63.5)], belt: [73, 15, 76, 57] },
+    { poly: xHem(xP(49, 8, 119, 8, 119, 63, 70, 63)), cuffs: [xP(69, 63, 84, 63)], belt: [62, 13, 65, 63] },
+    { poly: xHem(xP(55, 13, 119, 13, 119, 56, 72, 56)), cuffs: [xP(71, 56, 86, 56)], belt: [68, 15, 71, 55] },
+    { poly: xHem(xP(49, 11, 124, 11, 124, 35, 99, 35, 99, 51, 84, 51)), cuffs: [xP(99, 35, 99, 51)], belt: [67, 13, 70, 47] },
+    { poly: xHem(xP(52, 11, 124, 11, 124, 39, 100, 39, 100, 61, 85, 61, 84, 52)), cuffs: [xP(100, 39, 100, 61)], belt: [69, 13, 71, 49] },
+  ];
+
+  /* 그리기 도우미 (좌표는 지금 변환 기준) */
+  const xPath = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
+  function xRect(c, x, y, w, h, color, alpha = 1) {
+    if (alpha < 1) { c.save(); c.globalAlpha *= alpha; }
+    c.fillStyle = color; c.fillRect(x, y, w, h);
+    if (alpha < 1) c.restore();
+  }
+  function xDot(c, x, y, rx, color, alpha = 1, ry = rx) {
+    if (alpha < 1) { c.save(); c.globalAlpha *= alpha; }
+    c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
+    if (alpha < 1) c.restore();
+  }
+  function xRound(c, x, y, w, h, r, color) {
+    c.fillStyle = color; c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); c.fill();
+  }
+  function xLine(c, pts, color, width) {
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = color; c.lineWidth = width;
+    xPath(c, pts); c.stroke();
+  }
+
+  // 산타복 한 장을 몸 프레임과 같은 크기(장치 픽셀)로 만든다(앱 ComposeSuit). 몸 그림 위에 그대로 겹쳐 찍는다.
+  // 1) 옷 영역을 빨간 천으로 칠하고 목둘레와 얼굴 앞쪽을 빼고 몸 윤곽으로 자른다. 2) 천 위에만 벨트와 금 버클.
+  // 3) 목둘레·소매 끝 흰 털을 몸보다 살짝 부푼 윤곽까지만 남긴다.
+  function xmasSuit(masks, i, devH) {
+    const key = `suit${i}|${devH}`;
+    if (XMAS_CACHE.has(key)) return XMAS_CACHE.get(key);
+    const m = masks[i], a = xmasAnchors(masks)[i], S = XMAS_SUITS[i], s = devH / m.h, W = Math.max(1, Math.round(m.w * s));
+    const layer = () => { const cv = mk(W, devH), c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.setTransform(s, 0, 0, s, s, s); return [cv, c]; };
+    const [cloth, c] = layer();
+    const g = c.createLinearGradient(0, a.eye.y - 12, 0, a.eye.y + 28);
+    g.addColorStop(0, XMAS.hatLight); g.addColorStop(0.4, XMAS.hat); g.addColorStop(1, XMAS.hatDark);
+    xPath(c, S.poly); c.closePath(); c.fillStyle = g; c.fill();
+    // 머리 빼기: 목둘레 원 + 얼굴 앞쪽(턱 높이 위). 앞으로 뻗은 다리는 턱보다 아래라 남는다.
+    c.globalCompositeOperation = 'destination-out';
+    const neck = xHead(a, -4, 1.5);
+    xDot(c, neck[0], neck[1], 13.5, '#000');
+    c.save(); c.translate(a.eye.x, a.eye.y); c.rotate(a.tilt); c.fillRect(-1, -40, 40, 52.5); c.restore();
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(a.body, -1, -1);
+    c.globalCompositeOperation = 'source-atop';
+    const [x1, y1, x2, y2] = S.belt;
+    c.lineCap = 'butt'; c.strokeStyle = XMAS.belt; c.lineWidth = 4.4;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 0.7;
+    c.beginPath(); c.moveTo(x1 - 1.4, y1); c.lineTo(x2 - 1.4, y2); c.stroke();
+    // 벨트 선에서 몸 안에 든 구간의 가운데보다 조금 등 쪽에 버클을 단다
+    let first = -1, last = -1;
+    for (let j = 0; j <= 100; j++) {
+      const t = j / 100, px = Math.round(lerp(x1, x2, t)), py = Math.round(lerp(y1, y2, t));
+      if (px < 0 || py < 0 || px >= a.w || py >= a.h || a.alpha[py * a.w + px] <= 100) continue;
+      if (first < 0) first = t;
+      last = t;
+    }
+    const mid = first >= 0 ? (first + last) / 2 : 0.5, span = first >= 0 ? last - first : 0.5, tb = mid - span * 0.08;
+    c.save();
+    c.translate(lerp(x1, x2, tb), lerp(y1, y2, tb)); c.rotate(Math.atan2(y2 - y1, x2 - x1) - Math.PI / 2);
+    xRound(c, -3, -3.3, 6, 6.6, 1.2, XMAS.goldDark); xRound(c, -2.7, -3, 5.4, 6, 1, XMAS.gold);
+    xRect(c, -1.5, -1.8, 3, 3.6, XMAS.belt); xRect(c, -0.35, -1.8, 0.7, 3.6, XMAS.gold);
+    c.restore();
+    // 흰 털. 많이 줄여 그릴 때는 보송이가 1픽셀도 안 돼 지저분하니 매끈한 띠만.
+    const [fur, f] = layer(), fluffy = s >= 0.7, ring = [];
+    for (let q = 1.4; q <= 3.8; q += 0.08) ring.push(xHead(a, -4 + Math.cos(q) * 13.5, 1.5 + Math.sin(q) * 13.5));
+    xFur(f, ring, 4.4, fluffy);
+    for (const cuff of S.cuffs) xFur(f, cuff, 3.6, fluffy);
+    const [swollen, d] = layer();
+    d.drawImage(a.body, -1, -1);
+    for (let j = 0; j < 8; j++) d.drawImage(a.body, -1 + Math.cos(j * TAU / 8) * 1.1, -1 + Math.sin(j * TAU / 8) * 1.1);
+    f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-in'; f.drawImage(swollen, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(fur, 0, 0);
+    if (XMAS_CACHE.size > 60) XMAS_CACHE.clear();
+    XMAS_CACHE.set(key, cloth);
+    return cloth;
+  }
+  // 흰 털 띠: 그늘 한 겹 + 흰 띠 + (fluffy면) 가장자리 보송이(양쪽 번갈아)
+  function xFur(c, pts, w, fluffy) {
+    c.save(); c.translate(0.3, 0.6); xLine(c, pts, XMAS.furShade, w + 0.5); c.restore();
+    xLine(c, pts, XMAS.fur, w);
+    if (!fluffy) return;
+    let n = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], dx = pts[i][0] - x0, dy = pts[i][1] - y0, len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      const nx = -dy / len, ny = dx / len;
+      for (let q = 0; q < len; q += 2.2, n++) {
+        const o = (n % 2 === 1 ? 1 : -1) * w * 0.42;
+        xDot(c, x0 + dx * q / len + nx * o, y0 + dy * q / len + ny * o, w * 0.34, XMAS.fur);
+      }
+    }
+  }
+
+  // 선물 상자 하나. 가운데가 0이고 한 변이 size다. 열린 상자는 뚜껑 없이 안쪽이 어둡게 보인다.
+  function xGift(c, size, gift, open) {
+    const [box, ribbon] = XMAS.gifts[gift], q = size / 2;
+    xRect(c, -q, -q, size, size, box);
+    xRect(c, q * 0.25, -q, q * 0.75, size, '#000', 0.16);
+    xRect(c, -size * 0.09, -q, size * 0.18, size, ribbon);
+    if (open) { xRect(c, -q, -q, size, size * 0.14, '#000', 0.35); return; }
+    xRect(c, -q * 1.12, -q * 1.12, size * 1.12, size * 0.28, box);
+    xRect(c, -q * 1.12, -q * 1.12, size * 1.12, size * 0.07, '#FFF', 0.2);
+    xRect(c, -size * 0.09, -q * 1.12, size * 0.18, size * 0.28, ribbon);
+    xBow(c, 0, -q * 1.12, size * 0.2, ribbon);
+  }
+  function xBow(c, cx, cy, r, color) {
+    for (const side of [-1, 1]) {
+      c.save(); c.translate(cx + side * r * 0.85, cy - r * 0.45); c.rotate(-side * 0.5);
+      xDot(c, 0, 0, r * 0.9, color, 1, r * 0.55);
+      c.restore();
+    }
+    xDot(c, cx, cy - r * 0.2, r * 0.38, color);
+  }
+
+  // 산타 모자(머리 좌표). 원뿔 꼭대기에서 끝이 뒤로 꺾여 방울이 달린다.
+  function xHat(c, phi) {
+    const b = [-3, -11], k = [-5, -29], t = [k[0] - 14 * Math.sin(phi), k[1] - 14 * Math.cos(phi)], L = [], R = [];
+    for (let i = 0; i <= 16; i++) {
+      const q = i / 16, m = 1 - q;
+      const px = m * m * b[0] + 2 * m * q * k[0] + q * q * t[0], py = m * m * b[1] + 2 * m * q * k[1] + q * q * t[1];
+      let tx = 2 * m * (k[0] - b[0]) + 2 * q * (t[0] - k[0]), ty = 2 * m * (k[1] - b[1]) + 2 * q * (t[1] - k[1]);
+      const l = Math.max(1e-6, Math.hypot(tx, ty)), w = lerp(12.5, 1.6, Math.pow(q, 0.8));
+      tx /= l; ty /= l;
+      L.push([px + ty * w, py - tx * w]); R.push([px - ty * w, py + tx * w]);
+    }
+    xPath(c, L.concat(R.reverse())); c.closePath();
+    const g = c.createLinearGradient(-16, -20, 10, -16);
+    g.addColorStop(0, XMAS.hatDark); g.addColorStop(0.5, XMAS.hat); g.addColorStop(1, XMAS.hatLight);
+    c.fillStyle = g; c.fill();
+    c.lineJoin = 'round'; c.strokeStyle = XMAS.hatEdge; c.lineWidth = 0.8; c.stroke();
+    // 흰 털 테두리
+    c.save(); c.translate(-3, -10.5); c.rotate(-0.06);
+    xRound(c, -16.5, -3, 31, 7.6, 3.8, XMAS.furShade);
+    xRound(c, -16.5, -4.4, 31, 7.2, 3.6, XMAS.fur);
+    for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 11]) xDot(c, x, -4.2, 2.1, XMAS.fur);
+    c.restore();
+    // 방울
+    xDot(c, t[0] + 0.7, t[1] + 0.9, 4.9, XMAS.furShade);
+    xDot(c, t[0], t[1], 4.6, XMAS.fur);
+    for (const [dx, dy] of [[-2.6, -2.2], [2.4, -2.6], [3.2, 1.4], [-3.0, 1.8], [0, 3.6], [0, -3.8]]) xDot(c, t[0] + dx * 0.9, t[1] + dy * 0.9, 1.7, XMAS.fur);
+  }
+
+  // 자루 자리와 기울기(프레임 픽셀): 등 가운데 등선 위에 얹고, 달리는 박자보다 조금 늦게 출렁인다.
+  const xSackPose = (a, ph) => ({ x: a.seat.x, y: a.seat.y + 5 + 1.3 * Math.sin(ph * 2 - 0.9), angle: a.seatAngle + 0.05 * Math.sin(ph * 2 - 1.4) });
+  const xSackMouth = (a, ph) => { const p = xSackPose(a, ph); return [p.x + 18 * Math.sin(p.angle), p.y - 18 * Math.cos(p.angle)]; };
+  // 초록 끈 자루(프레임 픽셀). 던지는 순간(kick) 위로 불룩 튄다.
+  function xSack(c, a, ph, kick) {
+    const p = xSackPose(a, ph);
+    c.save();
+    c.translate(p.x, p.y); c.rotate(p.angle); c.scale(1 - 0.05 * kick, 1 + 0.14 * kick);
+    xDot(c, 0, -16.5, 7, XMAS.sackDark, 1, 1.8);
+    // 입구로 삐죽 나온 선물 둘
+    for (const [gx, gy, size, rot, gift] of [[-3.5, -20.5, 8.5, -0.28, 0], [4.0, -19.5, 7.0, 0.3, 2]]) {
+      c.save(); c.translate(gx, gy - kick * 3); c.rotate(rot); xGift(c, size, gift, false); c.restore();
+    }
+    c.beginPath();
+    c.moveTo(-10, 0); c.bezierCurveTo(-15.5, -3, -15, -13, -7, -16.5); c.lineTo(7, -16.5);
+    c.bezierCurveTo(15, -13, 15.5, -3, 10, 0); c.quadraticCurveTo(0, 2.6, -10, 0); c.closePath();
+    const g = c.createLinearGradient(-12, -16, 10, 2);
+    g.addColorStop(0, XMAS.sackLight); g.addColorStop(0.5, XMAS.sack); g.addColorStop(1, XMAS.sackDark);
+    c.fillStyle = g; c.fill();
+    c.lineJoin = 'round'; c.strokeStyle = XMAS.sackDark; c.lineWidth = 0.9; c.stroke();
+    // 주름
+    c.lineCap = 'round'; c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 0.8;
+    c.beginPath(); c.moveTo(-4, -14); c.quadraticCurveTo(-6, -8, -3, -3); c.moveTo(4, -14); c.quadraticCurveTo(6, -9, 5, -4); c.stroke();
+    // 금 끈과 매듭
+    c.strokeStyle = XMAS.gold; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-7.5, -14.5); c.quadraticCurveTo(0, -12.5, 7.5, -14.5); c.stroke();
+    xBow(c, 2, -13.6, 2.2, XMAS.gold);
+    c.restore();
+  }
+
+  // 몽글 뿔(머리 좌표). 뿔 좌표는 뿌리가 0, 위가 -y. 굵은 테두리 위에 속을 한 번 더 긋는다.
+  function xPlush(c, rx, ry, scale, rot, color, edge, shine) {
+    c.save(); c.translate(rx, ry); c.rotate(rot); c.scale(scale, scale);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(0, 0); c.quadraticCurveTo(-2.5, -6, -2, -11.5);
+    c.moveTo(-1.6, -6.5); c.quadraticCurveTo(1.6, -7.6, 3, -10.6);
+    c.moveTo(-2, -11.5); c.quadraticCurveTo(-4.5, -13, -5.5, -15.5);
+    c.strokeStyle = edge; c.lineWidth = 7.2; c.stroke();
+    c.strokeStyle = color; c.lineWidth = 5.6; c.stroke();
+    if (shine) {
+      c.beginPath(); c.moveTo(-1.1, -2); c.quadraticCurveTo(-2.6, -6, -2.5, -9.5);
+      c.strokeStyle = XMAS.antlerShine; c.lineWidth = 1.4; c.stroke();
+    }
+    c.restore();
+  }
+  // 빨간 목줄과 금방울(머리 좌표). 방울은 달리는 박자에 달랑인다.
+  function xCollar(c, ph) {
+    c.lineCap = 'round';
+    for (const [color, width] of [[XMAS.collarEdge, 4.4], [XMAS.collar, 3]]) {
+      c.beginPath(); c.moveTo(-19.5, 1.5); c.quadraticCurveTo(-12, 12.5, -1.5, 15.2);
+      c.strokeStyle = color; c.lineWidth = width; c.stroke();
+    }
+    c.save(); c.translate(-4, 16); c.rotate(0.35 * Math.sin(ph * 2 + 0.6));
+    xDot(c, 0, 2.6, 2.6, XMAS.bellEdge);
+    xDot(c, -0.25, 2.35, 2.15, XMAS.bell);
+    xDot(c, -0.8, 1.6, 0.8, XMAS.bellShine, 0.9);
+    xLine(c, [[-1.5, 3.7], [1.5, 3.7]], XMAS.bellEdge, 0.6);
+    c.restore();
+  }
+  // 빨간 코(머리 좌표). 밝을수록 속이 환해진다.
+  function xNose(c, bright) {
+    xDot(c, 1.8, 7.2, 3.4, XMAS.noseEdge);
+    xDot(c, 1.45, 6.85, 2.85, mix(XMAS.noseDim, XMAS.noseLit, bright));
+    xDot(c, 1.0, 6.4, 1.35, mix(XMAS.noseShineDim, XMAS.noseShineLit, bright), 0.85);
+    xDot(c, 0.7, 5.9, 0.9, '#FFFFFF', 0.6 + 0.3 * bright);
+  }
+  // 코 둘레 붉은 빛(화면 좌표). 넓은 빛은 몸 뒤에 깔아 몸 둘레로만 번지게 하고, 몸 앞에는 코에 붙은 작은 빛만.
+  function xGlow(ctx, nx, ny, h, bright, behind) {
+    const r = h * (behind ? 0.14 + 0.2 * bright : 0.05 + 0.05 * bright);
+    for (const [q, a] of behind ? [[1, 0.06], [0.7, 0.08], [0.45, 0.12]] : [[1, 0.1], [0.65, 0.14]]) {
+      ctx.fillStyle = `rgba(${XMAS.glow},${a * bright})`;
+      ctx.beginPath(); ctx.arc(nx, ny, r * q, 0, TAU); ctx.fill();
+    }
+  }
+  // 앞길을 비추는 붉은 빛(55%부터 80%까지 점점 진하게, 화면 좌표). 넓고 옅은 원뿔부터 좁은 원뿔까지 겹치고 바닥에 닿은 곳을 밝힌다.
+  function xBeam(ctx, nx, ny, bright, level, dir, h, ground) {
+    const strength = beamStrength(level, bright);
+    if (strength < 0.01) return;
+    const far = nx + dir * h * 2.2;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(Math.min(nx, far) - h, ground - h * 4, Math.abs(far - nx) + h * 2, h * 4); ctx.clip();
+    // 원뿔 끝보다 조금 앞에서 다 옅어지게 해서 끝에 경계선이 비치지 않게 한다
+    const g = ctx.createLinearGradient(nx, 0, lerp(nx, far, 0.85), 0);
+    g.addColorStop(0, `rgba(${XMAS.beam},${0.13 * strength})`); g.addColorStop(1, `rgba(${XMAS.beam},0)`);
+    ctx.fillStyle = g;
+    for (const w of [1, 0.7, 0.45]) {
+      ctx.beginPath();
+      ctx.moveTo(nx, ny - h * 0.02); ctx.lineTo(far, ny - h * 0.3 * w); ctx.lineTo(far, ny + h * 1.1 * w); ctx.lineTo(nx, ny + h * 0.03);
+      ctx.closePath(); ctx.fill();
+    }
+    if (ny + h * 0.9 >= ground) {
+      const sx = nx + dir * h * 1.2, sr = h * 0.8;
+      ctx.fillStyle = `rgba(${XMAS.beam},${0.07 * strength})`;
+      for (const q of [1, 0.7, 0.45, 0.25]) { ctx.beginPath(); ctx.ellipse(sx, ground, sr * q, sr * 0.12 * q, 0, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  // 고양이 한 마리와 몸에 붙은 것. x, y: 몸 왼쪽 위(CSS 픽셀), f: 프레임, ph: 달리는 박자(라디안), look: { level, kick, bright }.
+  //  · 산타냥: 몸·산타복 → 자루 → 모자.
+  //  · 루돌프냥: 앞길 빛·코 둘레 넓은 빛 → 먼 뿔 → 몸 → 목줄·방울 → 가까운 뿔 → 코 → 코에 붙은 작은 빛.
+  function drawXmasCat(ctx, masks, kind, f, x, y, catW, catH, devH, dir, ph, look) {
+    const a = xmasAnchors(masks)[f], k = catH / masks[f].h, h = XMAS_H * k;
+    const frame = () => { ctx.save(); ctx.translate(dir > 0 ? x : x + catW, y); ctx.scale(dir * k, k); ctx.translate(1, 1); };
+    const head = () => { ctx.translate(a.eye.x, a.eye.y); ctx.rotate(a.tilt); };
+    if (kind === 'santa') {
+      drawFlipped(ctx, catFrame(masks, f, XMAS.santaBody, devH), x, y, catW, catH, dir);
+      drawFlipped(ctx, xmasSuit(masks, f, devH), x, y, catW, catH, dir);
+      frame(); xSack(ctx, a, ph, look.kick); head(); xHat(ctx, hatPhi(look.level, ph)); ctx.restore();
+      return;
+    }
+    const [nx, ny] = xScreen(a, xHead(a, 1.8, 7.2), x, y, catW, k, dir);
+    xBeam(ctx, nx, ny, look.bright, look.level, dir, h, y + 74 * k);
+    xGlow(ctx, nx, ny, h, look.bright, true);
+    frame(); head();
+    xPlush(ctx, -8.5, -11.5, 0.85, -0.22 + 0.03 * Math.sin(ph * 2 + 0.5), XMAS.antlerFar, XMAS.antlerFarEdge, false);
+    ctx.restore();
+    drawFlipped(ctx, catFrame(masks, f, XMAS.rudolphBody, devH), x, y, catW, catH, dir);
+    frame(); head();
+    xCollar(ctx, ph);
+    xPlush(ctx, 1.5, -12.5, 1, 0.06 + 0.04 * Math.sin(ph * 2), XMAS.antlerNear, XMAS.antlerNearEdge, true);
+    xNose(ctx, look.bright);
+    ctx.restore();
+    xGlow(ctx, nx, ny, h, look.bright, false);
+  }
+  // 프레임 픽셀 → 화면(CSS 픽셀)
+  const xScreen = (a, [px, py], x, y, catW, k, dir) => [dir > 0 ? x + (px + 1) * k : x + catW - (px + 1) * k, y + (py + 1) * k];
+
+  /* 선물·색종이·음표 (앱 ChristmasSkin.Throw·Burst·Step·DrawBits). 좌표는 x: 화면, y: 바닥에서 아래로 +(바닥 위는 음수) */
+  function makeXmas(kind, demo) {
+    return { kind, demo, bits: [], clock: 0, giftDue: demo ? 0.6 : 1.5, secondDue: 0, noteDue: 0.4, kick: 0, level: XMAS.demoLevels[0] };
+  }
+  const xAdd = (st, b) => { if (st.bits.length < XMAS.maxBits) st.bits.push(Object.assign({ age: 0, life: 0, rot: 0, vr: 0, alpha: 1 }, b)); };
+  // 선물은 달리던 속도를 그대로 갖고 뒤로 던져진다
+  function xThrow(st, mouth, dir, catV, h) {
+    st.kick = 1;
+    xAdd(st, {
+      kind: 'gift', x: mouth[0], y: mouth[1], vx: catV - dir * xRand(0.45, 0.85) * h, vy: -xRand(1.6, 2.1) * h, vr: -dir * xRand(2, 4),
+      s: h * xRand(0.28, 0.32), gift: Math.floor(Math.random() * XMAS.gifts.length), bounces: 0,
+    });
+  }
+  // 바닥에 떨어진 선물이 열린다: 뚜껑이 튀고, 색종이가 터지고, 반짝이가 오르고, 빛이 퍼진다.
+  function xBurst(st, g, h) {
+    xAdd(st, { kind: 'lid', x: g.x, y: g.y - g.s * 0.55, vx: xRand(-0.3, 0.3) * h, vy: -xRand(1.3, 1.7) * h, vr: xRand(-9, 9), s: g.s, gift: g.gift, life: 0.9 });
+    for (let i = 0; i < XMAS.burst; i++) {
+      xAdd(st, {
+        kind: 'confetti', x: g.x + xRand(-0.3, 0.3) * g.s, y: g.y - g.s * 0.5, vx: xRand(-0.9, 0.9) * h, vy: -xRand(1.1, 2.1) * h,
+        rot: xRand(0, TAU), vr: xRand(-14, 14), w: h * xRand(0.028, 0.042), color: XMAS.confetti[i % XMAS.confetti.length], life: xRand(0.9, 1.4),
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      xAdd(st, {
+        kind: 'star', front: true, x: g.x + xRand(-0.5, 0.5) * g.s, y: g.y - g.s * xRand(0.5, 1.2), vx: xRand(-0.2, 0.2) * h, vy: -xRand(0.3, 0.7) * h,
+        r: h * xRand(0.035, 0.06), color: i % 2 ? '#FFF3B0' : '#FFFFFF', life: xRand(0.6, 0.9),
+      });
+    }
+    xAdd(st, { kind: 'poof', x: g.x, y: g.y - g.s * 0.4, r: g.s * 1.4, life: 0.35 });
+  }
+  // 한 프레임 진행. mouth·bell: 자루 입구·방울 자리(x 화면, y 바닥 기준), catV: 달리는 속도(px/s, 방향 포함), h: 키(px).
+  function stepXmas(st, dt, level, h, dir, catV, mouth, bell) {
+    st.clock += dt;
+    st.kick = Math.max(0, st.kick - dt * 4);
+    if (st.kind === 'santa') {
+      if (st.secondDue > 0) { st.secondDue -= dt; if (st.secondDue <= 0) xThrow(st, mouth, dir, catV, h); }
+      st.giftDue -= dt;
+      if (st.giftDue <= 0) {
+        xThrow(st, mouth, dir, catV, h);
+        st.giftDue = (st.demo ? XMAS.demoEvery : giftEvery(level)) * xRand(0.85, 1.15);
+        // 아주 바쁠 때는 가끔 하나 더 던진다
+        if (!st.demo && level > 0.8 && Math.random() < 0.45) st.secondDue = 0.22;
+      }
+    } else if (level < XMAS.noteFrom) st.noteDue = Math.min(st.noteDue, 0.6);
+    else {
+      st.noteDue -= dt;
+      if (st.noteDue <= 0) {
+        st.noteDue = noteEvery(level) * xRand(0.8, 1.2);
+        xAdd(st, { kind: 'note', front: true, x: bell[0], y: bell[1], vx: -dir * 0.12 * h, vy: -0.5 * h, s: h * xRand(0.07, 0.09), wob: xRand(0, TAU), life: 1.3 });
+      }
+    }
+    const bits = st.bits;
+    // 뒤에서부터 돌아서, 선물이 열리며 새로 붙인 입자는 이번 프레임에 건너뛴다
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const p = bits[i];
+      p.age += dt;
+      if (p.kind === 'gift' && !p.landed) {
+        p.vy += 7 * h * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        if (p.y >= -p.s / 2) {
+          p.y = -p.s / 2;
+          // 한 번 통 튀고 선다
+          if (p.bounces < 1) { p.vy *= -0.3; p.vr *= 0.4; p.vx *= 0.4; p.bounces++; }
+          else { p.landed = true; p.vy = 0; p.landedAt = p.age; }
+        }
+      } else if (p.kind === 'gift') {
+        p.vx = lerp(p.vx, 0, Math.min(1, dt * 14)); p.x += p.vx * dt;
+        // 리본이 위로 오게 똑바로 선다
+        p.rot = lerp(p.rot, Math.round(p.rot / TAU) * TAU, Math.min(1, dt * 14));
+        if (!p.opened && p.age - p.landedAt > 0.3) { p.opened = true; p.openedAt = p.age; xBurst(st, p, h); }
+        if (p.opened) {
+          const k = p.age - p.openedAt;
+          p.alpha = 1 - xSeg(k, 1.0, 1.4);
+          if (k > 1.4) { bits.splice(i, 1); continue; }
+        }
+      } else if (p.kind === 'lid') {
+        p.vy += 6 * h * dt; p.vx = lerp(p.vx, 0, Math.min(1, dt * 1.5)); p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      } else if (p.kind === 'confetti') {
+        // 팔랑이며 천천히 떨어진다
+        p.vy = Math.min(p.vy + 3 * h * dt, 0.5 * h); p.vx = lerp(p.vx, 0, Math.min(1, dt * 2.2));
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      } else if (p.kind !== 'poof') {
+        p.vx = lerp(p.vx, 0, Math.min(1, dt * 1.2)); p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+      if (p.life > 0 && p.age > p.life) bits.splice(i, 1);
+    }
+  }
+  // 입자를 그린다. front면 몸 앞에 오는 것(반짝이·음표), 아니면 몸 뒤에 깔리는 것(선물·뚜껑·색종이·빛). floor: 바닥 y.
+  function drawXmasBits(ctx, bits, front, floor, h) {
+    for (const p of bits) {
+      if (!!p.front !== front) continue;
+      const ax = p.x, ay = floor + p.y;
+      ctx.save();
+      if (p.kind === 'gift' && p.alpha > 0.01) {
+        ctx.globalAlpha *= p.alpha; ctx.translate(ax, ay); ctx.rotate(p.rot);
+        xGift(ctx, p.s, p.gift, p.opened);
+      } else if (p.kind === 'lid') {
+        const al = 1 - xSeg(p.age, p.life * 0.6, p.life), s = p.s, [box, ribbon] = XMAS.gifts[p.gift];
+        if (al > 0.01) {
+          ctx.globalAlpha *= al; ctx.translate(ax, ay); ctx.rotate(p.rot);
+          xRect(ctx, -s * 0.56, -s * 0.14, s * 1.12, s * 0.28, box);
+          xRect(ctx, -s * 0.09, -s * 0.14, s * 0.18, s * 0.28, ribbon);
+          xBow(ctx, 0, -s * 0.14, s * 0.2, ribbon);
+        }
+      } else if (p.kind === 'confetti') {
+        const al = 1 - xSeg(p.age, p.life * 0.7, p.life), w = p.w, flip = 0.3 + 0.7 * Math.abs(Math.sin(p.age * 10 + p.vr));
+        ctx.globalAlpha *= al; ctx.translate(ax, ay); ctx.rotate(p.rot); ctx.scale(1, flip);
+        xRect(ctx, -w / 2, -w * 0.35, w, w * 0.7, p.color);
+      } else if (p.kind === 'star') {
+        const k = Math.sin(Math.PI * clamp(p.age / p.life, 0, 1)), r = p.r * (0.6 + 0.4 * k);
+        ctx.globalAlpha *= k; ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.moveTo(ax, ay - r);
+        ctx.quadraticCurveTo(ax, ay, ax + r, ay); ctx.quadraticCurveTo(ax, ay, ax, ay + r);
+        ctx.quadraticCurveTo(ax, ay, ax - r, ay); ctx.quadraticCurveTo(ax, ay, ax, ay - r); ctx.fill();
+      } else if (p.kind === 'poof') {
+        // 가운데가 진하고 바깥으로 옅어지는 빛. 동심원을 겹쳐 흉내 낸다.
+        const k = p.age / p.life, r = p.r * (0.5 + 0.7 * k);
+        ctx.fillStyle = `rgba(${XMAS.poof},${0.5 * (1 - k) / 5})`;
+        for (const q of [1, 0.8, 0.6, 0.4, 0.2]) { ctx.beginPath(); ctx.arc(ax, ay, r * q, 0, TAU); ctx.fill(); }
+      } else if (p.kind === 'note') {
+        const al = xSeg(p.age, 0, 0.15) * (1 - xSeg(p.age, p.life * 0.6, p.life));
+        if (al > 0.01) {
+          ctx.translate(ax + Math.sin(p.age * 5 + p.wob) * h * 0.03, ay); ctx.scale(p.s / 10, p.s / 10);
+          ctx.fillStyle = `rgba(${XMAS.note},${al})`;
+          ctx.beginPath(); ctx.ellipse(0, 0, 3.2, 2.4, -0.4, 0, TAU); ctx.fill();
+          ctx.fillRect(2.1, -10, 1.3, 10);
+          ctx.beginPath(); ctx.moveTo(3.4, -10); ctx.quadraticCurveTo(7, -8, 6, -4); ctx.quadraticCurveTo(5.6, -7, 3.4, -7.4); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // 무대 한 프레임: 진행하고(dt) 입자 뒤 → 고양이 → 입자 앞 순서로 그린다. v: 달리는 속도(px/s), runner: { x, dir, frame }.
+  function runXmas(ctx, masks, st, dt, level, runner, v, y, catW, catH, devH) {
+    const f = Math.floor(runner.frame), dir = runner.dir, a = xmasAnchors(masks)[f], k = catH / masks[f].h, h = XMAS_H * k;
+    const floor = y + 74 * k, ph = runner.frame / 5 * TAU;
+    const at = p => { const s = xScreen(a, p, runner.x, y, catW, k, dir); return [s[0], s[1] - floor]; };
+    stepXmas(st, dt, level, h, dir, dir * v, st.kind === 'santa' ? at(xSackMouth(a, ph)) : null, st.kind === 'santa' ? null : at(xHead(a, -4, 19.5)));
+    drawXmasBits(ctx, st.bits, false, floor, h);
+    drawXmasCat(ctx, masks, st.kind, f, runner.x, y, catW, catH, devH, dir, ph, { level, kick: st.kick, bright: noseBright(level, st.clock) });
+    drawXmasBits(ctx, st.bits, true, floor, h);
+  }
+
+  // 멈춘 한 장(공유 이미지·썸네일). 오른쪽을 보고 달린다. small이면 작은 그림이라 덜어 낸다.
+  //  · 산타냥: 자루를 불룩 튕기며 막 던진 선물 하나가 머리 뒤로 날고, 뒤쪽 바닥엔 먼저 던진 선물이 열려 뚜껑이 튀고 색종이가 터진다.
+  //  · 루돌프냥: 75%(코가 환하고 앞길을 비추는 때), 방울 위로 음표 둘.
+  function drawXmasStill(ctx, masks, kind, x, y, catW, catH, devH, small) {
+    const f = 1, a = xmasAnchors(masks)[f], k = catH / masks[f].h, h = XMAS_H * k, floor = y + 74 * k, ph = TAU * 0.25;
+    const at = p => { const s = xScreen(a, p, x, y, catW, k, 1); return [s[0], s[1] - floor]; };
+    const bits = [];
+    let look;
+    if (kind === 'santa') {
+      look = { level: 0.6, kick: 0.55 };
+      const [mx, my] = at(xSackMouth(a, ph)), gs = h * 0.15, gx = mx - h * (small ? 0.95 : 1.45);
+      if (!small) bits.push({ kind: 'gift', x: mx - h * 0.42, y: my - h * 0.3, s: h * 0.145, gift: 0, rot: -0.55, alpha: 1 });
+      bits.push(
+        { kind: 'gift', x: gx, y: -gs / 2, s: gs, gift: 4, opened: true, rot: 0, alpha: 1 },
+        { kind: 'lid', x: gx + h * 0.22, y: -h * 0.78, s: gs, gift: 4, rot: 0.7, age: 0, life: 9 },
+        { kind: 'poof', x: gx, y: -gs * 0.4, r: gs * 1.4, age: 0.06, life: 0.35 });
+      for (let i = 0; i < (small ? 10 : 16); i++) {
+        bits.push({
+          kind: 'confetti', x: gx + (xHash(i) - 0.5) * h * 1.3, y: -h * (0.3 + 0.75 * xHash(i + 40)), rot: xHash(i + 80) * TAU, vr: i,
+          age: 0, life: 9, w: h * (0.03 + 0.012 * xHash(i + 120)), color: XMAS.confetti[i % XMAS.confetti.length],
+        });
+      }
+      for (let i = 0; i < 3; i++) {
+        bits.push({ kind: 'star', front: true, x: gx + (i - 1) * gs * 0.8, y: -gs * (1.2 + 0.6 * (i % 2)), r: h * 0.05, color: i % 2 ? '#FFF3B0' : '#FFFFFF', age: 0.5, life: 1 });
+      }
+    } else {
+      look = { level: 0.75, kick: 0, bright: 1 };
+      const [bx, by] = at(xHead(a, -4, 19.5));
+      // 음표는 위로 오르며 뒤로 밀리니, 얼굴을 가리지 않게 머리 뒤쪽 위에 둔다
+      bits.push({ kind: 'note', front: true, x: bx - h * 0.36, y: by - h * 0.5, s: h * 0.085, wob: 0, age: 0.5, life: 1.3 });
+      if (!small) bits.push({ kind: 'note', front: true, x: bx - h * 0.62, y: by - h * 0.82, s: h * 0.075, wob: 2, age: 0.95, life: 1.3 });
+    }
+    drawXmasBits(ctx, bits, false, floor, h);
+    drawXmasCat(ctx, masks, kind, f, x, y, catW, catH, devH, 1, ph, look);
+    drawXmasBits(ctx, bits, true, floor, h);
+  }
+
   const SKINS = {
     ghost: {
       make(masks) {
@@ -1039,6 +1713,52 @@
         };
       },
     },
+
+    // 무대는 CPU 막대를 그대로 따른다(앱 작업표시줄과 같은 공식). 냥뽑기 무대처럼 정해진 시연 순서는 메인 페이지 카드(site.js)가 보여 준다.
+    santa: {
+      backdrop: drawWinter, // 크리스마스 한정이라 아케이드 대신 겨울밤 무대
+      make(masks) {
+        const st = makeXmas('santa', false);
+        return (ctx, g) => {
+          const { u, runner, catW, catH, devH, y, dt } = g;
+          runXmas(ctx, masks, st, reduceMotion ? 0 : dt, u / 100, runner, speedFor(u / 100) * 1.15 * (catH / 40), y, catW, catH, devH);
+          XMAS_LIVE.gifts = st.bits.filter(b => b.kind === 'gift').length;
+          XMAS_LIVE.confetti = st.bits.filter(b => b.kind === 'confetti').length;
+        };
+      },
+      // 선물: 던지는 간격(막대는 자주 던질수록 길다). 자루: 지금 날거나 바닥에 놓인 선물 수. 팡: 지금 떠 있는 색종이(선물 하나 터진 만큼이 100%).
+      stats: u => {
+        const every = giftEvery(u / 100), n = Math.min(XMAS_LIVE.gifts, XMAS.maxGifts), pop = Math.min(1, XMAS_LIVE.confetti / XMAS.burst);
+        return {
+          spd: [spd(u), pct(spd(u))],
+          gift: [XMAS.giftFast / every, every.toFixed(1) + 's'],
+          sack: [n / XMAS.maxGifts, `${n}/${XMAS.maxGifts}`],
+          pop: [pop, pct(pop)],
+        };
+      },
+    },
+
+    rudolph: {
+      backdrop: drawWinter,
+      make(masks) {
+        const st = makeXmas('rudolph', false);
+        return (ctx, g) => {
+          const { u, runner, catW, catH, devH, y, dt } = g;
+          runXmas(ctx, masks, st, reduceMotion ? 0 : dt, u / 100, runner, speedFor(u / 100) * 1.15 * (catH / 40), y, catW, catH, devH);
+          XMAS_LIVE.clock = st.clock;
+        };
+      },
+      // 코: 지금 밝기(70%를 넘으면 깜빡여서 오르내린다). 빛: 앞길 빛 세기(55% 아래는 0). 음표: 1초에 나오는 수(50% 아래는 0).
+      stats: u => {
+        const L = u / 100, b = noseBright(L, XMAS_LIVE.clock), beam = beamStrength(L, b), rate = L < XMAS.noteFrom ? 0 : 1 / noteEvery(L);
+        return {
+          spd: [spd(u), pct(spd(u))],
+          nose: [b, pct(b)],
+          beam: [beam, pct(beam)],
+          note: [rate * XMAS.noteFast, rate.toFixed(1) + '/s'],
+        };
+      },
+    },
   };
 
   // 글리치 한 프레임. shape가 null이면 평소 모습(옅은 번짐), 있으면 터진 모습.
@@ -1083,6 +1803,8 @@
     flash: { u: 48 }, // 불꽃이 가장 세지만 아직 달아오르기 전(하얀 몸이 잘 보인다)
     yarn: { u: 75 }, // 세게 차서 털실이 막 떠오른 순간
     daku: { u: 60 }, // 지나온 자리에 큰 스티커 셋과 작은 스티커 셋
+    santa: { u: 60 }, // 막 던진 선물 하나가 머리 뒤로 날고, 뒤쪽 바닥엔 열린 선물에서 색종이가 터진다
+    rudolph: { u: 75 }, // 코가 환하게 빛나 앞길을 비추고, 방울 위로 음표 둘
     glitch: {
       u: 80,
       shape: {
@@ -1107,6 +1829,7 @@
     else if (kind === 'yarn') drawYarnStill(ctx, masks, x, y, catW, catH, devH, dpr, yarnPower(p.u));
     else if (kind === 'daku') drawDakuStill(ctx, masks, x, y, catW, catH, devH, dpr, count); // count: 붙인 스티커 수(도감 그림은 자리가 좁다)
     else if (kind === 'neon') drawNeonStill(ctx, masks, x, y, devH, dpr, p.u);
+    else if (kind === 'santa' || kind === 'rudolph') drawXmasStill(ctx, masks, kind, x, y, catW, catH, devH, false);
     else SKINS[kind].make(masks)(ctx, g);
   }
 
@@ -1116,7 +1839,9 @@
     if (w < 2) return;
     ctx.clearRect(0, 0, w, h);
     const aspect = masks[0].w / masks[0].h;
-    const catH = Math.min(h * 0.6, (w * 0.62) / aspect), devH = Math.round(catH * dpr), catW = catH * aspect;
+    // 산타냥 모자·루돌프냥 뿔이 위로 솟으니 조금 작게 그린다
+    const room = kind === 'santa' || kind === 'rudolph' ? 0.5 : 0.6;
+    const catH = Math.min(h * room, (w * 0.62) / aspect), devH = Math.round(catH * dpr), catW = catH * aspect;
     const x = (w - catW) / 2;
     let y = h - catH - h * 0.14;
     if (kind === 'ghost') {
@@ -1140,6 +1865,12 @@
     } else if (kind === 'daku') {
       // 스티커가 뒤에 붙으니 고양이를 조금 오른쪽에 둔다
       drawDakuStill(ctx, masks, x + catW * 0.3, y, catW, catH, devH, dpr, 2);
+    } else if (kind === 'santa') {
+      // 열린 선물이 뒤에 있으니 고양이를 조금 오른쪽에 둔다
+      drawXmasStill(ctx, masks, kind, x + catW * 0.22, y, catW, catH, devH, true);
+    } else if (kind === 'rudolph') {
+      // 앞길 빛이 앞으로 뻗으니 고양이를 조금 왼쪽에 둔다
+      drawXmasStill(ctx, masks, kind, x - catW * 0.2, y, catW, catH, devH, true);
     } else if (kind === 'glitch') {
       const s = Math.max(1.5, catH / 22);
       ctx.globalAlpha = 0.8;
@@ -1175,7 +1906,7 @@
       const catH = clamp(w * 0.1, 46, 74), devH = Math.round(catH * dpr);
       const catW = catH * masks[0].w / masks[0].h;
       scroll += dt * (0.4 + 1.6 * u / 100);
-      drawArcade(ctx, w, h, floorH, t, scroll);
+      (skin.backdrop || drawArcade)(ctx, w, h, floorH, t, scroll);
       if (!matePlaced) { cats[1].runner.x = w - catW - 40; cats[1].runner.dir = -1; matePlaced = true; }
       const on = two ? cats : cats.slice(0, 1);
       on.forEach((c, i) => {
@@ -1246,7 +1977,7 @@
   /* ───────── 시작 ───────── */
   const masksReady = loadMasks();
   // 공유 미리보기 이미지를 그리는 도구(app/tools/cat_og.py)가 쓴다
-  window.WoodadaCats = { masks: masksReady, drawArcade, drawPoster };
+  window.WoodadaCats = { masks: masksReady, drawArcade, drawWinter, drawPoster };
 
   masksReady.then(masks => {
     const thumbs = () => $$('canvas[data-thumb]').forEach(c => drawThumb(c, c.dataset.thumb, masks));
