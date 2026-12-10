@@ -19,14 +19,14 @@
 <sub>원본 Woodada 소개 영상입니다. 멀티모니터 개선 모드의 실제 시연 영상은 아닙니다.</sub>
 
 <br><br>
-<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases"><img src="app/docs/download-windows.svg" alt="Windows 배포판 공개 여부 확인" height="64"></a>
+<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/download/mm-v1.1.0/Woodada-MultiMonitor-v1.1.0-win-x64.zip"><img src="app/docs/download-windows.svg" alt="Windows x64 v1.1.0 다운로드" height="64"></a>
 
-[배포판 확인](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) · [소스코드](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [원본 Woodada](https://github.com/Hyuntae-Jeong/Woodada)
+[v1.1.0 출시 안내](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/tag/mm-v1.1.0) · [최신 릴리스](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/latest) · [소스코드](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [원본 Woodada](https://github.com/Hyuntae-Jeong/Woodada)
 
 </div>
 
 > [!NOTE]
-> v1.1.0은 R4.2(2026년 12월 10일 원작 `8a84394` 통합)를 기반으로 준비 중인 버전입니다. R4.2는 실제 Windows 11의 4모니터 환경에서 빌드·실기 검증을 마쳤습니다. 이번 버전은 별도 빌드 및 배포 검증이 필요하며, 실행 파일의 공개 배포는 기존 에셋 라이선스와 허락을 전제로 합니다. 공개 배포판이 없다면 아래 로컬 빌드 방법을 이용해 주세요.
+> **v1.1.0 정식 출시 — 2026년 12월 10일.** 원작 크리스마스 업데이트(`8a84394`)를 통합했으며, Windows x64 독립 실행형 빌드에 .NET 10.0.16 런타임이 포함됩니다. 자동 테스트 110개를 통과했고 Windows 11의 가로·세로 혼합 4모니터 환경에서 실기 검증했습니다. 공개 배포판에는 적용되는 라이선스와 이용 조건이 동봉됩니다.
 
 ## ✨ 이번 포크에서 개선한 기능
 
@@ -117,7 +117,7 @@
 
 ### Windows x64
 
-1. 이 포크의 [Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) 페이지를 확인해 주세요. 허가된 실행 파일이 공개되지 않았다면 아래 로컬 빌드 방법을 이용해 주세요.
+1. [Windows x64 ZIP](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/download/mm-v1.1.0/Woodada-MultiMonitor-v1.1.0-win-x64.zip)을 다운로드하고 [릴리스 페이지](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/tag/mm-v1.1.0)의 SHA-256 체크섬을 확인한 뒤 압축을 모두 해제해 주세요. 동봉된 라이선스와 이용 조건을 확인하세요.
 2. 기존 Woodada가 실행 중이면 시스템 트레이 메뉴에서 종료해요.
 3. `Woodada.exe`를 사용하기 편한 폴더에 두고 실행해요. 독립 실행형 빌드에는 .NET 런타임이 포함돼요.
 4. 시스템 트레이의 고양이 아이콘을 눌러 설정을 열어요.
@@ -151,7 +151,7 @@ dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Relea
 dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-R4.2는 실제 Windows 11 4모니터 환경에서 썰매 합체·분리 기능까지 확인했습니다. 현재 리비전은 배포 전 위 테스트를 실행해 주세요.
+v1.1.0은 멀티모니터 24개, CPU 측정 57개, 통합 기능 29개(총 110개) 자동 테스트를 통과했습니다. 실제 Windows 11 4모니터 환경에서 썰매 합체·분리 기능도 확인했습니다. 향후 수정판을 빌드할 때는 위 테스트를 다시 실행해 주세요.
 
 ## 💬 자주 묻는 질문
 

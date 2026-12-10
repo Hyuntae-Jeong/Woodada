@@ -19,14 +19,14 @@ An unofficial community fork of [Woodada](https://github.com/Hyuntae-Jeong/Wooda
 <sub>Original Woodada demo — illustrates the inherited features, not the new multi-monitor mode.</sub>
 
 <br><br>
-<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases"><img src="app/docs/download-windows.svg" alt="Check Windows release availability" height="64"></a>
+<a href="https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/download/mm-v1.1.0/Woodada-MultiMonitor-v1.1.0-win-x64.zip"><img src="app/docs/download-windows.svg" alt="Download Windows x64 v1.1.0" height="64"></a>
 
-[Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) · [Source code](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [Original Woodada](https://github.com/Hyuntae-Jeong/Woodada)
+[v1.1.0 release notes](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/tag/mm-v1.1.0) · [Latest release](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/latest) · [Source code](https://github.com/mybrainz-git/Woodada-MultiMonitor) · [Original Woodada](https://github.com/Hyuntae-Jeong/Woodada)
 
 </div>
 
 > [!NOTE]
-> Version 1.1.0 is the planned release based on R4.2 (upstream `8a84394`, December 10, 2026). R4.2 was built and manually verified on a four-monitor Windows 11 setup. This version requires its own build and release validation. Public binaries remain subject to the original asset license and permission; if none is available, use the local build instructions below.
+> **v1.1.0 released — December 10, 2026.** Includes the upstream Christmas update (`8a84394`) and a self-contained Windows x64 build with .NET runtime 10.0.16. All 110 automated checks passed, and the app was manually verified on a Windows 11 four-monitor setup with mixed portrait and landscape displays. Applicable licenses and end-user terms are included in the distribution.
 
 ## ✨ What's new in this fork
 
@@ -117,7 +117,7 @@ Upstream skin availability rules remain unchanged, including unreleased skins.
 
 ### Windows x64
 
-1. Check this fork's [Releases](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases) page. If no authorized binary is published, build locally using the instructions below.
+1. Download the [Windows x64 ZIP](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/download/mm-v1.1.0/Woodada-MultiMonitor-v1.1.0-win-x64.zip), verify its SHA-256 checksum from the [release page](https://github.com/mybrainz-git/Woodada-MultiMonitor/releases/tag/mm-v1.1.0), and extract all files. Review the included licenses and end-user terms.
 2. Quit any existing Woodada instance using the tray menu.
 3. Run `Woodada.exe` from a folder you control. The self-contained build includes its .NET runtime.
 4. Open settings from the cat icon in the Windows system tray.
@@ -151,7 +151,7 @@ dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Relea
 dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-R4.2 was manually validated on one Windows 11 four-monitor setup, including sleigh boarding and dismounting. Run the tests above on the current revision before packaging a release.
+v1.1.0 passed 24 multi-monitor, 57 CPU monitoring and 29 integration checks (110 total), and was manually verified on a Windows 11 four-monitor setup, including sleigh boarding and dismounting. Rerun these tests before packaging future revisions.
 
 ## 💬 FAQ
 
