@@ -45,8 +45,8 @@ internal static class ExternalLinks
 
     private const string SiteUrl = "https://hyuntae-jeong.github.io/Woodada/";
 
-    /// <summary>홈페이지 첫 화면. 앱과 같은 언어로 열린다.</summary>
-    public static string HomepageUrl() => WithAppLanguage(SiteUrl);
+    /// <summary>포크의 수동 업데이트 및 릴리즈 페이지. 스킨 프로필과 원작 공지는 원작 사이트를 유지한다.</summary>
+    public static string HomepageUrl() => RepoUrl + "/releases";
 
     /// <summary>GitHub 저장소 첫 화면.</summary>
     public static string RepositoryUrl() => RepoUrl;

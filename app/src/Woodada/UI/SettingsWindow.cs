@@ -166,7 +166,7 @@ internal sealed class SettingsWindow : Window
         _working = store.Current.Clone();
         _selectedId = _working.Runners.FirstOrDefault()?.Id ?? "cpu";
 
-        Title = AppInfo.IsDev ? Loc.T("Woodada (개발용)", "Woodada (Dev)") : "Woodada";
+        Title = AppInfo.IsDev ? Loc.T("Woodada Multi-Monitor (개발용)", "Woodada Multi-Monitor (Dev)") : "Woodada Multi-Monitor";
         Icon = AppIcon.Window;
         Width = 700;
         // 고양이 탭 맨 아래 스페셜 스킨 줄까지 들어가는 높이.
@@ -1837,10 +1837,11 @@ internal sealed class SettingsWindow : Window
     /// </summary>
     private static Control BuildAboutRow()
     {
-        var version = Label($"Woodada {ExternalLinks.VersionText}", GameArt.FontNote, GameArt.SubText);
+        var version = Label($"Woodada Multi-Monitor {ExternalLinks.VersionText}", GameArt.FontNote, GameArt.SubText);
+        version.TextWrapping = TextWrapping.Wrap;
         version.VerticalAlignment = VerticalAlignment.Center;
 
-        var homepage = new GameButton(Loc.T("홈페이지 방문하기", "Visit the website"));
+        var homepage = new GameButton(Loc.T("배포판 확인", "Releases"));
         homepage.Click += (_, _) => ExternalLinks.Open(ExternalLinks.HomepageUrl());
         var github = new GameButton(Loc.T("GitHub 방문하기", "Visit GitHub"));
         github.Click += (_, _) => ExternalLinks.Open(ExternalLinks.RepositoryUrl());
