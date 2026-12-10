@@ -8,7 +8,7 @@ namespace Woodada;
 /// <summary>브라우저로 여는 GitHub 페이지들과, 설정 창에 보여 줄 버전 글자.</summary>
 internal static class ExternalLinks
 {
-    private const string RepoUrl = "https://github.com/Hyuntae-Jeong/Woodada";
+    private const string RepoUrl = "https://github.com/mybrainz-git/Woodada-MultiMonitor";
 
     /// <summary>"v1.2.2". 개발용 빌드는 버전이 0.0.0이라 숫자 대신 개발용이라고 적는다.</summary>
     public static string VersionText => AppInfo.IsDev ? Loc.T("개발용", "dev build") : $"v{Updater.Current.ToString(3)}";

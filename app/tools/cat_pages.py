@@ -11,6 +11,8 @@
 새 스킨을 공개하면 CATS에 한 칸 더하고(앱 RewardCatalog의 이름·등급과 맞춘다), cats.js에 그 스킨 그리는 코드를 넣고,
 LOCKED를 하나 줄인 뒤 이 스크립트를 다시 돌린다. 공유 미리보기 이미지는 app/tools/cat_og.py로 다시 만든다.
 공개 전 스킨은 여기에 넣지 않는다.
+한정 판매 스킨(산타냥·루돌프냥)은 "limited": True를 넣는다. 등급 대신 "한정"이 붙고, 만나는 법이 한정 판매로 바뀌고,
+도감 첫 화면에서는 냥뽑기 고양이들 아래 따로 모인다.
 """
 from __future__ import annotations
 
@@ -35,6 +37,10 @@ TIERS = {
     3: ("EPIC", "에픽"),
     4: ("LEGENDARY", "전설"),
 }
+LIMITED_TIER = ("LIMITED", "한정")
+
+# 한정 판매 기간. 앱 RewardCatalog.LimitedSaleStart·LimitedSaleEnd와 맞춘다.
+SALE = ("Dec 1–31, 2026", "2026년 12월 1일~31일")
 
 # 능력치 줄: (키, 영어 이름표, 한국어 이름표, 칸 수, 빨간 칸인지). 값은 cats.js가 사용률로 계산한다.
 # duo: 두 마리가 서로 주고받는 스킨(털실냥의 패스처럼). 이 고양이만 1P·2P 단추가 생기고 처음엔 두 마리가 달린다.
@@ -204,6 +210,66 @@ CATS = [
         "likes": ("Old CRT screens, bug reports", "옛날 브라운관, 버그 제보"),
         "dislikes": ("Turning it off and on again", "껐다 켜기"),
     },
+    {
+        "id": "santa",
+        "name": ("Santa Cat", "산타냥"),
+        "stars": 3,
+        "limited": True,
+        "quote": ("Ho ho ho! One for you, and one for you…", "호호호! 너도 하나, 너도 하나…"),
+        "intro": (
+            "Wears a Santa hat and a belted Santa suit with a green sack on its back. "
+            "Now and then it tosses a gift box behind it, more often when your computer is busy.",
+            "산타 모자와 벨트 산타복을 입고 등에 초록 자루를 멨어요. 가끔 선물 상자를 뒤로 톡 던지고, 바쁠수록 자주 던져요.",
+        ),
+        "short": ("Tosses gift boxes from its sack as it runs.", "자루에서 선물 상자를 꺼내 뒤로 톡 던져요."),
+        "hint": (
+            "The busier your CPU, the more often it tosses a gift: about every 7 seconds when idle, every 2 seconds when busy. "
+            "Each gift pops its lid and bursts into confetti when it lands.",
+            "CPU가 바쁠수록 자주 던져요. 한가하면 7초에 하나, 바쁘면 2초에 하나쯤. "
+            "떨어진 선물은 뚜껑이 톡 튀며 색종이가 터져요.",
+        ),
+        "ticks": [],
+        "stats": [
+            ("spd", "SPD", "속도", 10, False),
+            ("gift", "GIFT", "선물", 10, False),
+            ("sack", "SACK", "배달", 10, False),
+            ("pop", "POP", "색종이", 10, True),
+        ],
+        "talent": ("Delivering gifts all along the taskbar", "작업표시줄 따라 선물 배달하기"),
+        "habit": ("Tosses two in a row when things get really busy", "아주 바쁘면 두 개를 연달아 던져요"),
+        "likes": ("Wrapping paper, a sled ride with Rudolph Cat", "포장지, 루돌프냥이 끄는 썰매"),
+        "dislikes": ("Narrow chimneys, an empty sack", "좁은 굴뚝, 텅 빈 자루"),
+    },
+    {
+        "id": "rudolph",
+        "name": ("Rudolph Cat", "루돌프냥"),
+        "stars": 3,
+        "limited": True,
+        "quote": ("Don't worry, I'll light the way.", "걱정 마, 길은 내가 비춰 줄게."),
+        "intro": (
+            "Plush antlers, a red nose and a bell collar. The busier it gets, the more its nose lights the way and blinks, "
+            "and music notes float up from the bell.",
+            "몽글몽글한 뿔과 빨간 코, 방울 목걸이를 했어요. 바쁠수록 코가 앞길을 붉게 비추고 반짝반짝 깜빡이며, 방울에서 음표가 떠올라요.",
+        ),
+        "short": ("Its red nose lights the way, brighter when busy.", "빨간 코로 앞길을 비춰요. 바쁠수록 환해져요."),
+        "hint": (
+            "Above 50% music notes float up from the bell, from 55% the nose lights the path ahead, and above 70% it blinks. "
+            "On the memory cat these start at 75%, 80% and 88%.",
+            "50%를 넘으면 방울에서 음표가 나오고, 55%부터 코가 앞길을 비추고, 70%를 넘으면 반짝반짝 깜빡여요. "
+            "메모리 고양이가 입으면 75·80·88%부터예요.",
+        ),
+        "ticks": [50, 55, 70],
+        "stats": [
+            ("spd", "SPD", "속도", 10, False),
+            ("nose", "NOSE", "코", 10, False),
+            ("beam", "BEAM", "불빛", 10, False),
+            ("note", "NOTE", "음표", 10, True),
+        ],
+        "talent": ("Lighting the way on snowy nights", "눈 오는 밤에 길 비추기"),
+        "habit": ("Pulls a sled when another cat wears Santa Cat", "다른 고양이가 산타냥을 입으면 썰매를 끌어요"),
+        "likes": ("Jingle bells, snowy nights", "방울 소리, 눈 오는 밤"),
+        "dislikes": ("Nose jokes, a Christmas without snow", "코 놀리기, 눈 없는 크리스마스"),
+    },
 ]
 
 GA = """<!-- Google Analytics. 홈페이지(docs/index.html)와 같다. 유럽 방문자는 두 겹으로 뺀다.
@@ -312,10 +378,11 @@ def foot(root: str) -> str:
 </footer>"""
 
 
-def tier_badge(stars: int) -> str:
-    en, ko = TIERS[stars]
+def tier_badge(stars: int, limited: bool = False) -> str:
+    en, ko = LIMITED_TIER if limited else TIERS[stars]
     s = "★" * stars
-    return f'<span class="tier">{t(f"{en} {s}", f"{ko} {s}")}</span>'
+    cls = "tier limited" if limited else "tier"
+    return f'<span class="{cls}">{t(f"{en} {s}", f"{ko} {s}")}</span>'
 
 
 def roster(current: str | None, root: str) -> str:
@@ -347,7 +414,14 @@ def head_row(players: bool = False) -> str:
     </div>"""
 
 
-def how_to_get(root: str) -> str:
+def how_to_get(root: str, limited: bool = False) -> str:
+    if limited:
+        return f"""<div class="box">
+        <h2 class="lbl">{t("HOW TO GET", "만나는 법")}</h2>
+        <p>{t(f"Christmas only: get it from the Limited tab for 500 fish ({SALE[0]}). Once it's yours, it stays yours.",
+              f"크리스마스 한정이에요. 한정 판매 탭에서 생선 500개로 데려와요({SALE[1]}). 한 번 데려오면 계속 함께해요.")}</p>
+        <a class="coin" href="{root}#install">{t("INSERT FISH ▶", "Woodada 받기 ▶")}</a>
+      </div>"""
     return f"""<div class="box">
         <h2 class="lbl">{t("HOW TO GET", "만나는 법")}</h2>
         <p>{t("Win it from the Cat Gacha with 500 fish. Cats you already have never come up again.",
@@ -368,7 +442,9 @@ def cat_page(c: dict) -> str:
     ticks = "".join(f'<span style="left:{n}%">{n}</span>' for n in c["ticks"])
     duo = c.get("duo", False)
     players = ' data-players="2"' if duo else ""
-    desc = f'{en} — {c["intro"][0]} A special skin you can win in Woodada, the cat that runs on your taskbar.'
+    limited = c.get("limited", False)
+    desc = (f'{en} — {c["intro"][0]} A Christmas-only special skin in Woodada, the cat that runs on your taskbar.' if limited
+            else f'{en} — {c["intro"][0]} A special skin you can win in Woodada, the cat that runs on your taskbar.')
     alt = f"{en} ({ko}) running on a neon arcade stage"
     return f"""{head(f"{en} — Woodada", f"{ko} — Woodada", desc, f"cats/{c['id']}/", root, c["id"], alt)}
 <body data-cat="{c['id']}" data-root="{root}"{players}>
@@ -382,7 +458,7 @@ def cat_page(c: dict) -> str:
     <div class="stagebox">
       <canvas class="js-stage" role="img" aria-label="{html.escape(en)} running"></canvas>
       <div class="plate">
-        {tier_badge(c["stars"])}
+        {tier_badge(c["stars"], limited)}
         <h1 class="name">{t(en, ko)}</h1>
         <p class="sub">{t(ko, en.upper())}</p>
       </div>
@@ -416,7 +492,7 @@ def cat_page(c: dict) -> str:
         <p><b>{t("Likes", "좋아함")}</b>{t(*c["likes"])}</p>
         <p><b>{t("Dislikes", "싫어함")}</b>{t(*c["dislikes"])}</p>
       </div>
-      {how_to_get(root)}
+      {how_to_get(root, limited)}
     </div>
   </div>
 </main>
@@ -431,18 +507,27 @@ def cat_page(c: dict) -> str:
 
 def index_page() -> str:
     root = "../"
-    cards = []
-    for c in CATS:
+    def card(c: dict) -> str:
         en, ko = c["name"]
-        cards.append(
-            f'<li><a class="card" href="{c["id"]}/"><canvas data-thumb="{c["id"]}" aria-hidden="true"></canvas>'
-            f'<div>{tier_badge(c["stars"])}<b>{t(en, ko)}</b><small>{t(*c["short"])}</small></div></a></li>')
+        return (f'<li><a class="card" href="{c["id"]}/"><canvas data-thumb="{c["id"]}" aria-hidden="true"></canvas>'
+                f'<div>{tier_badge(c["stars"], c.get("limited", False))}<b>{t(en, ko)}</b><small>{t(*c["short"])}</small></div></a></li>')
+
+    cards = [card(c) for c in CATS if not c.get("limited")]
+    limited = [card(c) for c in CATS if c.get("limited")]
     for _ in range(LOCKED):
         cards.append(
             f'<li><div class="card locked"><canvas data-thumb="unknown" aria-hidden="true"></canvas>'
             f'<div><b>???</b><small>{t("Coming soon!", "곧 만나요!")}</small></div></div></li>')
     desc = "Meet the special cats you can win in Woodada's Cat Gacha."
     alt = "Ghost Cat, Neon Cat, Flash Cat, Yarn Cat, Sticker Cat and Glitch Cat running on a neon arcade stage"
+    # 한정 고양이는 냥뽑기에서 나오지 않으니 따로 모은다.
+    limited_deck = f"""
+    <h2 class="name deck-title">{t("Christmas limited", "크리스마스 한정")}</h2>
+    <p class="lead">{t(f"Only in the Limited tab, 500 fish each ({SALE[0]}).",
+                       f"한정 판매 탭에서만, 한 마리에 생선 500개({SALE[1]}).")}</p>
+    <ul class="deck">
+      {(chr(10) + "      ").join(limited)}
+    </ul>""" if limited else ""
     return f"""{head("Cats — Woodada", "고양이 도감 — Woodada", desc, "cats/", root, "cats", alt)}
 <body data-root="{root}">
 
@@ -456,7 +541,7 @@ def index_page() -> str:
                        "생선을 모아 냥뽑기로 만날 수 있는 고양이들이에요. 골라서 자세히 보세요.")}</p>
     <ul class="deck">
       {(chr(10) + "      ").join(cards)}
-    </ul>
+    </ul>{limited_deck}
   </div>
 </main>
 

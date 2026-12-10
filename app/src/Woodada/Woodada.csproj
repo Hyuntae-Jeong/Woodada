@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- Windows에서는 콘솔 창 없이 뜨는 exe, macOS에서는 .app 안에 들어갈 실행 파일이 된다. -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -49,6 +49,7 @@
   <ItemGroup>
     <!-- 새 스킨 등장 연출 미리보기 앱(tools/RevealPreview)이 스킨 그리는 코드를 그대로 쓴다. -->
     <InternalsVisibleTo Include="RevealPreview" />
+    <InternalsVisibleTo Include="Woodada.IntegrationTests" />
   </ItemGroup>
 
 </Project>

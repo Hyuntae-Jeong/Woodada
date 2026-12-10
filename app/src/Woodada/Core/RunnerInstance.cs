@@ -66,6 +66,12 @@ public sealed class RunnerInstance
     /// <summary>포탈 스킨이 연 포탈 두 개와, 지금 지나가는 중인지.</summary>
     public PortalState Portal { get; } = new();
 
+    /// <summary>천사악마냥이 지금 천사인지 악마인지, 변신 진행과 떨어진 부품·불씨.</summary>
+    public AngelDevilState AngelDevil { get; } = new();
+
+    /// <summary>산타냥이 던진 선물·터진 색종이와 루돌프냥 방울 음표.</summary>
+    public ChristmasState Christmas { get; } = new();
+
     /// <summary>포탈냥의 때·거리 값. 설정 창 미리보기는 폭이 좁아서 따로 정한다.</summary>
     public PortalTuning PortalTuning { get; set; } = PortalTuning.Overlay;
 
@@ -94,9 +100,21 @@ public sealed class RunnerInstance
             Ice.Clear();
             Kittens.Reset();
             Portal.Reset();
+            AngelDevil.ClearBits();
+            Christmas.ClearBits();
         }
         double prevCenter = State.X + size.Width / 2;
-        double moved = State.Advance(dt, _smoothedUsage, track, SpeedProfile.ForBodyWidth(size.Width));
+        // 천사악마냥은 변신하는 동안 잠깐 멈춰 선다. 다리도 같이 멈추게 시간째로 줄인다.
+        bool angelDevil = Skin == RunnerSkin.AngelDevil;
+        if (!angelDevil && AngelDevil.Worn) AngelDevil.Reset();
+        double moveDt = angelDevil ? dt * AngelDevilSkin.SpeedFactor(AngelDevil) : dt;
+        double moved = State.Advance(moveDt, _smoothedUsage, track, SpeedProfile.ForBodyWidth(size.Width));
+        if (angelDevil) AngelDevilSkin.Advance(AngelDevil, dt, _smoothedUsage, State, Sprite, size);
+        // 산타냥 선물도 움직인 바로 뒤에 던져야 지금 자루 자리에서 나온다. 루돌프냥은 메모리 러너면 기준이 높아져서 지표를 함께 넘긴다.
+        var skin = Skin;
+        if (skin is RunnerSkin.Santa or RunnerSkin.Rudolph)
+            ChristmasSkin.Advance(Christmas, skin, dt, _smoothedUsage, Config.Metric, State, Sprite, size);
+        else if (Christmas.Worn) Christmas.Reset();
         // 포탈은 자리를 옮기므로 그릴 때가 아니라 움직인 바로 뒤에 진행한다. 옮겨진 거리는 달린 거리(moved)에 안 들어간다.
         bool portal = Skin == RunnerSkin.Portal;
         if (portal)
@@ -125,6 +143,9 @@ public sealed class RunnerInstance
         Ice.Clear();
         Kittens.Reset();
         Portal.Reset();
+        AngelDevil.ClearBits();
+        Christmas.ClearBits();
+        Christmas.LeaveSled();
     }
 
     /// <summary>
@@ -140,8 +161,11 @@ public sealed class RunnerInstance
         RoutePosition? current = currentKey is null ? null : new RoutePosition(currentKey, State.X, State.Direction);
         double previousX = State.X;
         double previousCenter = previousX + size.Width / 2;
-        var step = MonitorRoute.Advance(route, size.Width, current, profile.SpeedAt(_smoothedUsage) * dt);
-        State.ApplyRouteStep(step.Position, dt, _smoothedUsage, profile);
+        bool angelDevil = Skin == RunnerSkin.AngelDevil;
+        if (!angelDevil && AngelDevil.Worn) AngelDevil.Reset();
+        double moveDt = angelDevil ? dt * AngelDevilSkin.SpeedFactor(AngelDevil) : dt;
+        var step = MonitorRoute.Advance(route, size.Width, current, profile.SpeedAt(_smoothedUsage) * moveDt);
+        State.ApplyRouteStep(step.Position, moveDt, _smoothedUsage, profile);
         _placed = true;
         _odometer += step.Distance;
 
@@ -157,7 +181,14 @@ public sealed class RunnerInstance
             Ice.Clear();
             Kittens.Reset();
             Portal.Reset(PortalTuning.FirstWait);
+            AngelDevil.ClearBits();
+            Christmas.ClearBits();
         }
+        if (angelDevil) AngelDevilSkin.Advance(AngelDevil, dt, _smoothedUsage, State, Sprite, size);
+        var skin = Skin;
+        if (skin is RunnerSkin.Santa or RunnerSkin.Rudolph)
+            ChristmasSkin.Advance(Christmas, skin, dt, _smoothedUsage, Config.Metric, State, Sprite, size);
+        else if (Christmas.Worn) Christmas.Reset();
         bool portal = Skin == RunnerSkin.Portal;
         if (portal && !changed && track.Width > 0)
         {
@@ -171,6 +202,29 @@ public sealed class RunnerInstance
         double keep = _odometer - TrailBodyLengths * size.Width;
         while (_trail.Count > 2 && (_trail[1].Odometer <= keep || _trail.Count > MaxTrailSamples)) _trail.RemoveAt(0);
         return step;
+    }
+
+    // A Santa passenger shares the deer's route, but retains its own metric and skin state.
+    // Initialize the Christmas effect before SledTeam.Step sets Riding/RideMouth.
+    internal void PrepareSledPassenger(double dt, double rawUsage, bool resetScreenEffects)
+    {
+        _smoothedUsage = MetricSampler.Smooth(_smoothedUsage, rawUsage, dt);
+        if (resetScreenEffects) ResetPlacement();
+        if (!Christmas.Worn || Christmas.Skin != RunnerSkin.Santa)
+            ChristmasSkin.Advance(Christmas, RunnerSkin.Santa, 0, _smoothedUsage, Config.Metric, State, Sprite, BodySize);
+    }
+
+    internal void UpdateSledPassenger(double dt, RouteStep leaderStep)
+    {
+        // SledTeam.Step has set the rider's physical X and facing. Never advance its own route.
+        var size = BodySize;
+        State.ApplyRouteStep(new RoutePosition(leaderStep.Position.Key, State.X, State.Direction),
+            0, _smoothedUsage, SpeedProfile.ForBodyWidth(size.Width));
+        _placed = true;
+        _odometer += leaderStep.Distance;
+        ChristmasSkin.Advance(Christmas, RunnerSkin.Santa, dt, _smoothedUsage, Config.Metric, State, Sprite, size);
+        _trail.Clear();
+        _trail.Add(new TrailSample(_odometer, State.X, State.Direction, State.GaitPhase));
     }
 
     /// <summary>

@@ -10,7 +10,7 @@
 
 The busier your computer gets, the faster your cat runs — now across all your monitors.
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-10.0%20LTS-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
 
 An unofficial community fork of [Woodada](https://github.com/Hyuntae-Jeong/Woodada) by Hyuntae Jeong, enhanced by [mybrainz-git](https://github.com/mybrainz-git).
 
@@ -26,7 +26,7 @@ An unofficial community fork of [Woodada](https://github.com/Hyuntae-Jeong/Wooda
 </div>
 
 > [!NOTE]
-> The current enhancement baseline is R3. This fork focuses on Windows x64; the macOS enhancements have not been implemented or validated. Public binary releases are subject to license clearance and release validation. If no release is available, follow the local build instructions below.
+> R4 integrates upstream main (`8a84394`, December 10, 2026) and the R3 multi-monitor and CPU improvements. Windows x64 only. R4 Windows build and runtime validation are pending. Public binary releases are subject to license clearance and release validation. If no release is available, follow the local build instructions below.
 
 ## ✨ What's new in this fork
 
@@ -56,7 +56,7 @@ Example tested layout: two portrait displays and two landscape displays. On moni
 
 This fork uses the Windows **Performance Data Helper (PDH)** API, prioritizing `% Processor Utility` from `Processor Information(_Total)` instead of relying only on the legacy `GetSystemTimes` CPU-time ratio.
 
-- Processor Utility is the R3 default; Processor Time remains selectable.
+- Processor Utility is the default; Processor Time remains selectable.
 - English counter paths work without localized counter names on Korean and other Windows installations.
 - If the preferred counter is unavailable, the alternate PDH counter and then `GetSystemTimes` are used. Failed PDH queries are retried.
 - The tray tooltip identifies the CPU measurement source. Usage passed to the runner is limited to 0–100%.
@@ -64,7 +64,7 @@ This fork uses the Windows **Performance Data Helper (PDH)** API, prioritizing `
 
 On the developer's Windows 11 laptop (AMD Ryzen 7 PRO 4750U, 8 cores / 16 threads), a 30-sample diagnostic recorded a mean of 1.50% using PDH Processor Time and 28.43% using PDH Processor Utility. Switching to Utility resolved the observed slow-running behavior in a subsequent manual test. These are measurements from one machine, not a guarantee of exact Task Manager parity on every Windows version.
 
-| Feature | Original Woodada | Multi-Monitor R3 |
+| Feature | Original Woodada | Multi-Monitor R4 |
 |---|---|---|
 | Monitor selection | One monitor | One or all monitors |
 | Horizontal route | Single screen | Entire left-to-right monitor arrangement |
@@ -72,7 +72,7 @@ On the developer's Windows 11 laptop (AMD Ryzen 7 PRO 4750U, 8 cores / 16 thread
 | CPU source in tray tooltip | — | Available |
 | Memory cats, customization and rewards | Available | Retained |
 | Existing user data | `%APPDATA%\Woodada` | Same location |
-| Automatic updates | Official releases | Disabled for the local `0.0.0` build |
+| Automatic updates | Official releases | Disabled in all fork builds |
 
 ## 🐈 What it does
 
@@ -103,6 +103,16 @@ The original project also includes dachshund and rabbit artwork. 🐕 🐇
 
 > Special skins are inherited from the original project and remain subject to their separate license. The fork does not claim ownership of those designs.
 
+### 🎄 Christmas limited — December 1–31, 2026
+
+Santa and Rudolph are available from the **Limited** tab for 500 fish each during December 2026 (local PC time). Purchased skins remain usable after the sale.
+
+- **Santa Cat:** tosses gifts more frequently under higher load.
+- **Rudolph Cat:** glowing red nose and musical notes from the bell.
+- **Sled team:** wear both skins to ride together, with occasional flight and snowfall. R4 routes the entire team using Rudolph's position; parts of the sled may be clipped at display edges. R4.1 was tested on a real four-monitor Windows setup. In R4.2, click **Riding** to dismount and **Ride the sled** to reunite them without changing skins. The preference is saved across restarts.
+
+Upstream skin availability rules remain unchanged, including unreleased skins.
+
 ## 📥 Getting started
 
 ### Windows x64
@@ -122,7 +132,7 @@ Utility is used by default when `cpu_mode.txt` is missing, empty or invalid. To 
 
 ## 🛠️ Build from source
 
-Run the following in PowerShell on Windows with Git and the .NET 9 SDK installed (the current R3 target framework is `net9.0`). These commands require the R3 changes to be present in the checked-out source.
+Run the following in PowerShell on Windows with Git and the .NET 10 SDK installed (the current R4 target framework is `net10.0`). These commands require the R4 changes to be present in the checked-out source.
 
 ```powershell
 git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
@@ -131,16 +141,17 @@ cd Woodada-MultiMonitor
 dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
 ```
 
-Output: `dist/Woodada.exe`. Keep `Version=0.0.0` for this local build so it does not automatically update to the upstream release. The current R3 baseline still uses .NET 9; migration to a supported LTS target and public distribution are separate tasks.
+Output: `dist/Woodada.exe`. Upstream automatic updates are disabled regardless of version. R4.1 targets .NET 10 LTS. The upstream skin-preview tools are preserved as-is and are not part of this Windows build. Public distribution remains subject to the original asset licenses.
 
 ### Tests
 
 ```powershell
 dotnet run --project app/tests/Woodada.RouteTests/Woodada.RouteTests.csproj -c Release
 dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Release
+dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-The R3 source adds route and CPU sampling tests. Manual validation was performed on one Windows 11 four-monitor setup; other hardware, display arrangements and Windows versions require additional testing.
+R3 was manually validated on one Windows 11 four-monitor setup. R4 adds a seasonal integration test; Windows build and visual validation are pending.
 
 ## 💬 FAQ
 
@@ -153,7 +164,7 @@ Yes. Enable **Start with Windows** from the tray menu. If you move the executabl
 <details>
 <summary><b>How do I update it?</b></summary>
 
-The R3 local build disables the original automatic updater. Check this fork for changes, close the running instance and replace the executable with a verified newer build. Do not assume the upstream binary contains the fork's changes.
+All fork builds disable the original automatic updater. Check this fork for changes, close the running instance and replace the executable with a verified newer build. Do not assume the upstream binary contains the fork's changes.
 </details>
 
 <details>

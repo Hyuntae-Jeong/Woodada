@@ -3,7 +3,7 @@
 
     python app/tools/cat_og.py
 
-- docs/assets/og/cats.png      도감 첫 화면 (공개한 고양이 모두)
+- docs/assets/og/cats.png      도감 첫 화면 (냥뽑기 고양이 모두. 한정 고양이는 기간이 지나면 못 만나서 넣지 않는다)
 - docs/assets/og/<id>.png      고양이마다 한 장
 
 글(이름·등급·한마디)은 cat_pages.py의 CATS에서 가져오고, 고양이와 무대는 docs/cats/cats.js의
@@ -26,7 +26,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cat_pages import CATS, TIERS  # noqa: E402
+from cat_pages import CATS, LIMITED_TIER, TIERS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -49,6 +49,8 @@ NAME_COLORS = {
     "yarn": ("#fff2f4", "#ffc2cb", "#ff6b7a", "#d9434f"),
     "daku": ("#ffffff", "#ffe0f1", "#ffb0da", "#d6589e"),
     "glitch": ("#ffd1f0", "#ff3ea5", "#c07bff", "#2de2e6"),
+    "santa": ("#ffffff", "#ffd6da", "#ff5a66", "#c61f33"),
+    "rudolph": ("#fff4ea", "#ffc9a8", "#ff6a5a", "#9e4a22"),
     "all": ("#fff6c2", "#ffd319", "#ff8a1f", "#ff3e3e"),
 }
 
@@ -93,14 +95,14 @@ PAGE = """<!doctype html>
   <p class="ko">{{KO}}</p>
 </div>
 {{QUOTE}}
-<div class="brand"><img src="/assets/icon.png" alt=""><b>Woodada</b><span>CAT GACHA</span></div>
+<div class="brand"><img src="/assets/icon.png" alt=""><b>Woodada</b><span>{{BRAND}}</span></div>
 <script src="/cats/cats.js"></script>
 <script>
   // 무대와 고양이를 그린 뒤 제목을 'ready'로 바꾼다(찍는 쪽은 시간 예산 안에서 기다린다)
   Promise.all([window.WoodadaCats.masks, document.fonts.ready]).then(([masks]) => {
     const ctx = document.getElementById('c').getContext('2d');
     const floorH = 170, base = 630 - floorH;
-    window.WoodadaCats.drawArcade(ctx, 1200, 630, floorH, 1.3, 0.35);
+    window.WoodadaCats.{{STAGE}}(ctx, 1200, 630, floorH, 1.3, 0.35{{MOON}});
     {{DRAW}}
     document.title = 'ready';
   });
@@ -114,7 +116,7 @@ def page_for(key: str) -> str:
     """key: 고양이 id 또는 'all'(도감)."""
     c1, c2, c3, c4 = NAME_COLORS[key]
     if key == "all":
-        name, ko, tier, quote, size = "All Cats", "고양이 도감", "", "", 150
+        name, ko, tier, quote, size, brand, stage, moon = "All Cats", "고양이 도감", "", "", 150, "CAT GACHA", "drawArcade", ""
         # 여섯 마리를 수평선 위에 나란히(다 들어가게 키를 92로 줄였다). 유령은 떠 있고, 플래시 꼬리는 왼쪽으로,
         # 털실은 오른쪽 앞으로, 다꾸냥 스티커는 왼쪽 뒤로 나온다(자리가 좁아 스티커는 두 장만).
         draw = "\n    ".join([
@@ -128,19 +130,24 @@ def page_for(key: str) -> str:
     else:
         c = next(c for c in CATS if c["id"] == key)
         name, ko = c["name"]
-        en_tier, _ = TIERS[c["stars"]]
+        limited = c.get("limited", False)
+        en_tier, _ = LIMITED_TIER if limited else TIERS[c["stars"]]
         tier = f'<span class="tier">{en_tier} {"★" * c["stars"]}</span>'
+        brand = "XMAS LIMITED" if limited else "CAT GACHA"
+        stage = "drawWinter" if limited else "drawArcade"  # 한정 고양이는 프로필 무대처럼 겨울밤
+        moon = ", { x: 1088, y: 196, r: 38 }" if limited else ""  # 달은 큰 제목을 피해 말풍선 아래 오른쪽에
         quote = f'<p class="quote">{html.escape(c["quote"][0])}</p>'
         size = 150 if len(name) <= 9 else 138
         # 글리치는 노이즈 조각이, 털실냥은 털실이 몸 오른쪽으로 나가서 조금 왼쪽에 둔다.
         # 다꾸냥은 스티커가 몸 왼쪽 뒤로 붙어서 오른쪽 끝에 둔다.
-        x = 820 if key == "glitch" else 690 if key == "yarn" else 900 if key == "daku" else 860
+        # 산타냥은 선물을 뒤(왼쪽)로 던져서 오른쪽 끝에, 루돌프냥은 코 불빛이 앞(오른쪽)으로 뻗어서 조금 왼쪽에 둔다.
+        x = {"glitch": 820, "yarn": 690, "daku": 900, "santa": 850, "rudolph": 800}.get(key, 860)
         count = ", count: 4" if key == "daku" else ""  # 다꾸냥은 스티커가 글자에 겹치지 않게 넷만
         draw = f"window.WoodadaCats.drawPoster(ctx, '{key}', masks, {{ x: {x}, base, catH: 196{count} }});"
     out = PAGE
     for k, v in {"{{NAME_SIZE}}": str(size), "{{C1}}": c1, "{{C2}}": c2, "{{C3}}": c3, "{{C4}}": c4,
                  "{{TIER}}": tier, "{{NAME}}": html.escape(name), "{{KO}}": html.escape(ko),
-                 "{{QUOTE}}": quote, "{{DRAW}}": draw}.items():
+                 "{{QUOTE}}": quote, "{{DRAW}}": draw, "{{BRAND}}": brand, "{{STAGE}}": stage, "{{MOON}}": moon}.items():
         out = out.replace(k, v)
     return out
 

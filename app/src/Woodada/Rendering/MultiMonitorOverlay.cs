@@ -43,6 +43,7 @@ internal sealed class MultiMonitorOverlay : IDisposable
     private RouteSegment[] _route = Array.Empty<RouteSegment>();
     private bool _layered, _captureVisible = true, _lightBar;
     private int _nextGeometryVersion;
+    private readonly SledTeam _sled = new();
 
     public MultiMonitorOverlay(IPlatform platform, StatsStore stats)
     {
@@ -76,6 +77,7 @@ internal sealed class MultiMonitorOverlay : IDisposable
                 _displays.Add(key, display);
             }
             else if (display.Runway.Left != runway.Left || display.Runway.Right != runway.Right
+                || display.Runway.GroundY != runway.GroundY
                 || display.Runway.HangBelow != runway.HangBelow || display.Screen.Bounds != screen.Bounds)
             {
                 // Reset only screen-anchored effects, not accumulated stats or usage.
@@ -109,10 +111,14 @@ internal sealed class MultiMonitorOverlay : IDisposable
     }
 
     /// <returns>At least one runner is visible; fish are awarded once by the controller.</returns>
-    public bool Step(double dt, double seconds, IReadOnlyList<RunnerInstance> runners, MetricSampler sampler)
+    public bool Step(double dt, double seconds, IReadOnlyList<RunnerInstance> runners, MetricSampler sampler, bool sledEnabled)
     {
         foreach (var old in _placements.Keys.Where(r => !runners.Contains(r)).ToArray()) _placements.Remove(old);
         foreach (var display in _displays.Values) display.Runners.Clear();
+        var (deer, santa) = SledPlayback.FindPair(runners, sledEnabled);
+        bool paired = deer is not null && santa is not null;
+        bool newPair = paired && (_sled.Deer != deer || _sled.Santa != santa);
+        if (!paired || newPair) _sled.Release();
         if (_route.Length == 0 || runners.Count == 0 || _displays.Values.All(d => d.FullScreen))
         {
             foreach (var display in _displays.Values)
@@ -125,6 +131,7 @@ internal sealed class MultiMonitorOverlay : IDisposable
 
         foreach (var runner in runners)
         {
+            if (paired && runner == santa) continue;
             string? key = null;
             bool geometryChanged = false;
             if (_placements.TryGetValue(runner, out var placement) && _displays.TryGetValue(placement.Key, out var oldDisplay))
@@ -136,14 +143,18 @@ internal sealed class MultiMonitorOverlay : IDisposable
             var display = _displays[step.Position.Key];
             _placements[runner] = new Placement(display.Key, display.GeometryVersion);
             display.Runners.Add(runner);
-            // Hidden monitors must not trap a runner at their edge. It advances invisibly
-            // there, but only visible portions of the route earn distance statistics.
-            foreach (var leg in step.Legs)
+            AddDistance(runner, step);
+            if (paired && runner == deer && santa is not null)
             {
-                var traversed = _displays[leg.Key];
-                if (!traversed.FullScreen)
-                    _stats.Add(runner.Config.Id, leg.Distance, leg.Distance / Math.Max(1, runner.BodySize.Width),
-                        leg.Distance * traversed.Pitch.MillimetersPerPixel);
+                // A single sled team follows Rudolph, including across displays. Do not
+                // let Santa independently change monitors or count a second route.
+                bool handoff = newPair || step.Transferred || geometryChanged
+                    || !_placements.TryGetValue(santa, out var oldSanta)
+                    || oldSanta.Key != display.Key || oldSanta.GeometryVersion != display.GeometryVersion;
+                AdvanceSledPassenger(_sled, runner, santa, step, dt, sampler.Read(santa.Config.Metric), handoff);
+                _placements[santa] = new Placement(display.Key, display.GeometryVersion);
+                display.Runners.Add(santa);
+                AddDistance(santa, step);
             }
         }
 
@@ -166,17 +177,48 @@ internal sealed class MultiMonitorOverlay : IDisposable
         return visible;
     }
 
+    // Shared with the integration test: one route step and one sled update per frame.
+    internal static void AdvanceSledPassenger(SledTeam sled, RunnerInstance deer, RunnerInstance santa,
+        RouteStep step, double dt, double rawUsage, bool handoff)
+    {
+        if (handoff)
+        {
+            sled.Flecks.Clear();
+            sled.Snow.Clear();
+            santa.State.X = deer.State.X;
+            santa.State.Direction = deer.State.Direction;
+        }
+        santa.PrepareSledPassenger(dt, rawUsage, handoff);
+        sled.Step(dt, new[] { deer, santa });
+        santa.UpdateSledPassenger(dt, step);
+    }
+
+    private void AddDistance(RunnerInstance runner, RouteStep step)
+    {
+        // Count physical travel only on visible displays; screen handoffs are not distance.
+        foreach (var leg in step.Legs)
+        {
+            var traversed = _displays[leg.Key];
+            if (!traversed.FullScreen)
+                _stats.Add(runner.Config.Id, leg.Distance, leg.Distance / Math.Max(1, runner.BodySize.Width),
+                    leg.Distance * traversed.Pitch.MillimetersPerPixel);
+        }
+    }
+
     private void Render(Display display, double seconds)
     {
+        bool hasSled = _sled.Active && _sled.Deer is { } deer && display.Runners.Contains(deer);
         int height = display.Runners.Count == 0 ? 1
             : display.Runners.Max(r => r.Config.Size + RunnerSkins.Headroom(r.Skin, r.Config.Size));
         height = Math.Max(height, (int)Math.Ceiling(display.Daku.Reach) + 2);
+        if (hasSled) height = Math.Max(height, (int)Math.Ceiling(_sled.Height) + SledTeam.Headroom((int)Math.Ceiling(_sled.Height)));
         var strip = display.Runway.GetStrip(height);
         var frames = new List<RunnerFrame>();
         SkinPainter.AddDaku(frames, display.Daku, strip.X, strip.Height);
         SkinPainter.AddYarn(frames, display.Yarn, false, strip.X, strip.Height, _lightBar);
         foreach (var runner in display.Runners)
-            SkinPainter.AddRunner(frames, runner, strip.X, strip.Height, seconds, _lightBar);
+            if (!hasSled || !_sled.Rides(runner)) SkinPainter.AddRunner(frames, runner, strip.X, strip.Height, seconds, _lightBar);
+        if (hasSled) SkinPainter.AddSled(frames, _sled, strip.X, strip.Height, _lightBar);
         SkinPainter.AddYarn(frames, display.Yarn, true, strip.X, strip.Height, _lightBar);
 
         if (display.Window is null)
@@ -195,6 +237,7 @@ internal sealed class MultiMonitorOverlay : IDisposable
     public void Dispose()
     {
         foreach (var display in _displays.Values) display.CloseWindow();
+        _sled.Release();
         _displays.Clear();
         _placements.Clear();
     }

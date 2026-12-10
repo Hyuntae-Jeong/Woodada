@@ -10,7 +10,7 @@
 
 컴퓨터가 바쁠수록 고양이도 더 빨리 달려요. 이제 연결된 모든 모니터를 넘나들어요.
 
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white) ![.NET](https://img.shields.io/badge/.NET-10.0%20LTS-512BD4?logo=dotnet&logoColor=white) ![Avalonia](https://img.shields.io/badge/UI-Avalonia-8B44AC) ![License](https://img.shields.io/badge/License-MIT%20%2B%20asset%20exceptions-yellow) [![Upstream](https://img.shields.io/badge/Upstream-Woodada-24292f?logo=github)](https://github.com/Hyuntae-Jeong/Woodada)
 
 [Hyuntae Jeong의 Woodada](https://github.com/Hyuntae-Jeong/Woodada)를 기반으로 [mybrainz-git](https://github.com/mybrainz-git)이 개선한 비공식 커뮤니티 포크입니다.
 
@@ -26,7 +26,7 @@
 </div>
 
 > [!NOTE]
-> 현재 개선 기준은 R3입니다. Windows x64 환경을 대상으로 하며, macOS 개선 기능은 구현하거나 검증하지 않았습니다. 실행 파일의 공개 배포는 라이선스 허락 및 배포 검증을 전제로 합니다. 공개 배포판이 없다면 아래 방법으로 로컬 빌드를 이용해 주세요.
+> R4는 2026년 12월 10일 원작 main(`8a84394`)과 R3 개선을 통합한 Windows x64 전용 버전입니다. R4 Windows 빌드 및 실기 검증은 아직 완료되지 않았습니다. 실행 파일의 공개 배포는 라이선스 허락 및 배포 검증을 전제로 합니다. 공개 배포판이 없다면 아래 방법으로 로컬 빌드를 이용해 주세요.
 
 ## ✨ 이번 포크에서 개선한 기능
 
@@ -56,7 +56,7 @@
 
 기존 `GetSystemTimes` 기반 CPU 시간 비율에 더해 Windows **PDH(Performance Data Helper)** API의 `Processor Information(_Total)`에 있는 `% Processor Utility` 성능 카운터를 우선 사용해요.
 
-- R3 기본값은 Processor Utility이며, Processor Time도 선택할 수 있어요.
+- 기본값은 Processor Utility이며, Processor Time도 선택할 수 있어요.
 - 영문 카운터 경로를 사용하므로 한글 Windows에서도 현지화된 카운터 이름을 따로 찾을 필요가 없어요.
 - 우선 카운터 측정에 실패하면 다른 PDH 카운터, 그다음 `GetSystemTimes`로 대체하고 PDH 쿼리 실패 시 재연결을 시도해요.
 - 트레이 툴팁에서 현재 CPU 측정 방식을 확인할 수 있고, 고양이에 전달하는 사용률은 0~100%로 제한해요.
@@ -64,7 +64,7 @@
 
 개발자의 Windows 11 노트북(AMD Ryzen 7 PRO 4750U, 8코어 / 16스레드)에서 30회 측정한 결과, PDH Processor Time 평균은 1.50%, Processor Utility 평균은 28.43%였어요. Utility로 전환한 후 실제 고양이의 느린 이동 문제가 해결된 것을 확인했어요. 이는 특정 PC에서의 측정 결과이며 모든 Windows 버전에서 작업 관리자와 정확히 같은 값을 보장하는 것은 아니에요.
 
-| 기능 | 원본 Woodada | Multi-Monitor R3 |
+| 기능 | 원본 Woodada | Multi-Monitor R4 |
 |---|---|---|
 | 모니터 선택 | 개별 모니터 | 개별 또는 전체 모니터 |
 | 이동 범위 | 단일 화면 | 전체 화면 좌우 왕복 |
@@ -72,7 +72,7 @@
 | 트레이 CPU 측정 방식 표시 | — | 지원 |
 | 메모리 고양이·꾸미기·보상 | 지원 | 유지 |
 | 기존 사용자 데이터 | `%APPDATA%\Woodada` | 동일한 경로 사용 |
-| 자동 업데이트 | 공식 배포판 지원 | 로컬 `0.0.0` 빌드에서는 비활성화 |
+| 자동 업데이트 | 공식 배포판 지원 | 포크의 모든 빌드에서 비활성화 |
 
 ## 🐈 이런 앱이에요
 
@@ -103,6 +103,16 @@
 
 > 스페셜 스킨은 원본 프로젝트에서 이어받은 기능으로 별도 라이선스가 적용됩니다. 이 포크는 해당 디자인의 저작권을 주장하지 않습니다.
 
+### 🎄 크리스마스 한정 — 2026년 12월 1일~31일
+
+**한정 판매** 탭에서 산타냥과 루돌프냥을 각각 생선 500개로 데려올 수 있어요(PC 현지 시각 기준 2026년 12월). 구매한 스킨은 판매 종료 후에도 사용할 수 있어요.
+
+- **산타냥:** 바쁠수록 선물 상자를 더 자주 던져요.
+- **루돌프냥:** 빨간 코가 빛나고 방울에서 음표가 떠올라요.
+- **썰매 합체:** 두 스킨을 입히면 함께 썰매를 타고 달리며 가끔 날아오르고 눈도 내려요. R4 전체 모니터 모드에서는 루돌프냥의 경로를 기준으로 두 고양이가 함께 이동해요. 경계에서는 썰매 일부가 잠시 잘릴 수 있어요. R4.1은 실제 Windows 4모니터에서 확인했어요. R4.2에서는 **타는 중** 버튼을 누르면 분리되고 **썰매 태우기**를 누르면 다시 합체해요. 스킨은 그대로 유지하고 탑승 설정도 저장해요.
+
+미공개 스킨을 포함한 원작자의 공개 조건은 그대로 유지합니다.
+
 ## 📥 시작하기
 
 ### Windows x64
@@ -122,7 +132,7 @@
 
 ## 🛠️ 소스코드에서 빌드하기
 
-Git과 .NET 9 SDK가 설치된 Windows PowerShell에서 아래 명령을 실행해 주세요. 현재 R3의 대상 프레임워크는 `net9.0`이며, 체크아웃한 소스에 R3 변경사항이 적용되어 있어야 합니다.
+Git과 .NET 10 SDK가 설치된 Windows PowerShell에서 아래 명령을 실행해 주세요. 현재 R4의 대상 프레임워크는 `net10.0`이며, 체크아웃한 소스에 R4 변경사항이 적용되어 있어야 합니다.
 
 ```powershell
 git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
@@ -131,16 +141,17 @@ cd Woodada-MultiMonitor
 dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
 ```
 
-결과 파일: `dist/Woodada.exe`. 원본 공식 배포판으로 자동 업데이트되지 않도록 로컬 빌드에서는 `Version=0.0.0`을 유지합니다. 현재 R3 기준은 .NET 9이며, 지원 중인 LTS 버전으로의 전환과 공개 배포는 별도 작업입니다.
+결과 파일: `dist/Woodada.exe`. 버전 번호와 관계없이 원본 자동 업데이트를 비활성화합니다. R4.1은 .NET 10 LTS를 대상으로 합니다. 원작의 스킨 미리보기 도구는 그대로 보존하며 이 Windows 빌드 대상이 아닙니다. 공개 배포에는 기존 에셋 라이선스 조건이 적용됩니다.
 
 ### 테스트
 
 ```powershell
 dotnet run --project app/tests/Woodada.RouteTests/Woodada.RouteTests.csproj -c Release
 dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Release
+dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-R3 소스에는 이동 경로 및 CPU 측정 테스트가 추가되어 있습니다. Windows 11의 실제 4모니터 환경에서 수동 동작을 확인했으며, 다른 하드웨어·화면 배치·Windows 버전에 대해서는 추가 검증이 필요합니다.
+R3는 Windows 11의 실제 4모니터 환경에서 확인했습니다. R4는 시즌 기능 통합 테스트를 추가했으며 Windows 빌드 및 시각적 동작 검증은 아직 완료되지 않았습니다.
 
 ## 💬 자주 묻는 질문
 
@@ -153,7 +164,7 @@ R3 소스에는 이동 경로 및 CPU 측정 테스트가 추가되어 있습니
 <details>
 <summary><b>업데이트는 어떻게 하나요?</b></summary>
 
-R3 로컬 빌드에서는 원본 자동 업데이트를 비활성화했어요. 이 포크의 변경 내용을 확인하고 기존 앱을 종료한 뒤 검증된 새 실행 파일로 교체해 주세요. 원본 공식 배포판에는 이 포크의 개선 사항이 포함되어 있다고 가정하면 안 돼요.
+포크의 모든 빌드에서 원본 자동 업데이트를 비활성화했어요. 이 포크의 변경 내용을 확인하고 기존 앱을 종료한 뒤 검증된 새 실행 파일로 교체해 주세요. 원본 공식 배포판에는 이 포크의 개선 사항이 포함되어 있다고 가정하면 안 돼요.
 </details>
 
 <details>

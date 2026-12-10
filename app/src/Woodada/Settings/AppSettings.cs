@@ -36,6 +36,40 @@ public sealed class AppSettings
 
     public List<RunnerConfig> Runners { get; set; } = new();
 
+    /// <summary>Allow the equipped Santa and Rudolph to form a sled team. Old settings default to true.</summary>
+    public bool SledEnabled { get; set; } = true;
+
+    internal (RunnerConfig? Deer, RunnerConfig? Santa) EquippedSledPair() => (
+        Runners.FirstOrDefault(r => r.Enabled && Sprites.RunnerSkins.Parse(r.Skin) == Sprites.RunnerSkin.Rudolph),
+        Runners.FirstOrDefault(r => r.Enabled && Sprites.RunnerSkins.Parse(r.Skin) == Sprites.RunnerSkin.Santa));
+
+    internal (RunnerConfig? Deer, RunnerConfig? Santa) SuggestedSledPair()
+    {
+        var deer = Runners.FirstOrDefault(r => r.Metric == MetricKind.Cpu) ?? Runners.FirstOrDefault();
+        return (deer, Runners.FirstOrDefault(r => r != deer));
+    }
+
+    // Ownership is checked by the caller; turning the sled off never changes equipment or rewards.
+    internal bool ToggleSled(bool ownsBoth, string? preferredDeerColor)
+    {
+        if (!ownsBoth) return false;
+        var (equippedDeer, equippedSanta) = EquippedSledPair();
+        if (equippedDeer is not null && equippedSanta is not null)
+        {
+            SledEnabled = !SledEnabled;
+            return true;
+        }
+        var (deer, santa) = SuggestedSledPair();
+        if (deer is null || santa is null) return false;
+        deer.Skin = Sprites.RunnerSkins.ToId(Sprites.RunnerSkin.Rudolph);
+        if (preferredDeerColor is not null) deer.Color = preferredDeerColor;
+        deer.Enabled = true;
+        santa.Skin = Sprites.RunnerSkins.ToId(Sprites.RunnerSkin.Santa);
+        santa.Enabled = true;
+        SledEnabled = true;
+        return true;
+    }
+
     /// <summary>
     /// 처음 설치했을 때 "시작 시 실행"을 기본으로 켜 주는 일을 이미 했는지. 한 번 하고 나면 사용자가 끈 걸 다시 켜지 않는다.
     /// 이 값이 없는 예전 설정 파일은 이미 쓰던 사용자라 true로 읽혀, 지금 고른 대로 둔다. 새 설치만 CreateDefault의 false로 시작한다.
