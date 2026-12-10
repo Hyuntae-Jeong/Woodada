@@ -17,7 +17,7 @@ namespace Woodada.Sprites;
 ///  · 썰매는 루돌프냥이 지나온 길을 몸 길이 하나만큼 뒤에서 따라온다. 벽에서 루돌프냥이 먼저 돌고, 썰매는 그 자리까지 와서 따라 돈다(U턴).
 ///  · 하늘로 뜨기는 사용률과 상관없이 가끔 아무 때나 한다. 땅에서 GroundSeconds만큼 달리다 FlightSeconds만큼 날며 반짝이 꼬리를 남긴다.
 ///  · 땅에서 달릴 때는 썰매 날 뒤로 눈가루가 튄다.
-///  · 개발용 빌드에서는 둘이 합체해 있는 동안 둘레에 눈이 내린다(Snowfall).
+///  · 둘이 합체해 있는 동안 둘레에 눈이 흩날린다(Snowfall).
 /// 좌표는 트랙(러너 State.X와 같은 화면 좌표)이고, 높이는 바닥에서 아래로 +다(바닥 위는 음수).
 /// 썰매 그림 좌표는 고양이 프레임 픽셀(키 73) 기준이며 2026-12-07 시안의 썰매를 그대로 옮겼다.
 /// </summary>
@@ -103,10 +103,10 @@ public sealed class SledTeam
     internal const double SnowMeltSeconds = 0.35;
 
     /// <summary>
-    /// 둘이 합체해 있는 동안 둘레에 눈이 내리는지. 지금은 개발용 빌드에서만 켠다.
+    /// 둘이 합체해 있는 동안 둘레에 눈이 내리는지. 개발용에서 먼저 보고 일반 버전에도 켰다(2026-12-10).
     /// 장면 전체에 눈이 내리는 등장 연출은 끈다.
     /// </summary>
-    public bool Snowfall { get; init; } = AppInfo.IsDev;
+    public bool Snowfall { get; init; } = true;
 
     /// <summary>눈이 움직이는 방식.</summary>
     public enum SnowMotion
