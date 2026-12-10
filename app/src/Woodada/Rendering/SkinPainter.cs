@@ -41,6 +41,10 @@ internal enum FrameLayer
     SledRider,
     /// <summary>썰매 몸통·날과 고삐. Box는 썰매 상자고, Aim이 고삐 끝(루돌프냥 목)이다.</summary>
     SledBody,
+    /// <summary>썰매 둘레에 내리는 눈 중 먼 눈(썰매 뒤). Box는 왼쪽이 눈 내리는 곳 가운데인 바닥 상자다.</summary>
+    SledSnowBack,
+    /// <summary>썰매 둘레에 내리는 눈 중 가까운 눈(고양이 앞). Box는 SledSnowBack과 같다.</summary>
+    SledSnowFront,
 }
 
 /// <summary>
@@ -156,7 +160,7 @@ internal static class SkinPainter
 
     /// <summary>
     /// 썰매: 루돌프냥이 앞에서 끌고 산타냥이 탄다(SledTeam). 두 러너를 한꺼번에 넣으니 둘은 AddRunner로 따로 넣지 않는다.
-    /// 눈가루·반짝이 → 선물 → 썰매에 실린 자루 → 산타냥 → 썰매·고삐 → 루돌프냥 → 몸 앞 입자(반짝이·음표) 순서로 쌓는다.
+    /// 먼 눈 → 눈가루·반짝이 → 선물 → 썰매에 실린 자루 → 산타냥 → 썰매·고삐 → 루돌프냥 → 몸 앞 입자(반짝이·음표) → 가까운 눈 순서로 쌓는다.
     /// </summary>
     public static void AddSled(List<RunnerFrame> frames, SledTeam team, double originX, double floorY, bool lightBackground)
     {
@@ -178,6 +182,8 @@ internal static class SkinPainter
         var sledBox = new Rect(team.SledX - originX - ChristmasSkin.SledHalfWidth * u, sledBottom - ChristmasSkin.SledBoxHeight * u,
             ChristmasSkin.SledHalfWidth * 2 * u, ChristmasSkin.SledBoxHeight * u);
         var fleckBox = new Rect(team.SledX - originX, floorY - h, h, h);
+        var snowBox = new Rect(team.SnowCenterX - originX, floorY - h, h, h);
+        bool snow = team.Snow.Count > 0;
 
         // 입자는 트랙 좌표로 기억해서, 지금 몸 자리를 적어 두고 그 상자에 맞춰 그린다(산타냥은 썰매에 앉은 자리).
         var deerState = deer.Christmas;
@@ -192,6 +198,7 @@ internal static class SkinPainter
         var reinsEnd = ChristmasSkin.ReinsEnd(deerBox, deerPose, anchors);
         var aim = new Vector((reinsEnd.X - sledBox.X) / sledBox.Height, (reinsEnd.Y - sledBox.Y) / sledBox.Height);
 
+        if (snow) frames.Add(new RunnerFrame(deer.Sprite, snowBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.SledSnowBack, Sled: team));
         frames.Add(new RunnerFrame(deer.Sprite, fleckBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.SledFlecks, Sled: team));
         frames.Add(new RunnerFrame(santa.Sprite, santaFloor, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.ChristmasBack, Christmas: santaState));
         frames.Add(new RunnerFrame(deer.Sprite, deerFloor, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.ChristmasBack, Christmas: deerState));
@@ -201,6 +208,7 @@ internal static class SkinPainter
         frames.Add(new RunnerFrame(deer.Sprite, deerBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Christmas: deerState));
         frames.Add(new RunnerFrame(santa.Sprite, santaFloor, santaPose, santaColor, RunnerSkin.Santa, lightBackground, Layer: FrameLayer.ChristmasFront, Christmas: santaState));
         frames.Add(new RunnerFrame(deer.Sprite, deerFloor, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.ChristmasFront, Christmas: deerState));
+        if (snow) frames.Add(new RunnerFrame(deer.Sprite, snowBox, deerPose, deerColor, RunnerSkin.Rudolph, lightBackground, Layer: FrameLayer.SledSnowFront, Sled: team));
     }
 
     /// <summary>
@@ -408,6 +416,10 @@ internal static class SkinPainter
                 }
                 case FrameLayer.SledBody:
                     ChristmasSkin.DrawSled(ctx, f.Box, f.Pose.Facing, f.Box.TopLeft + f.Aim * f.Box.Height);
+                    break;
+                case FrameLayer.SledSnowBack:
+                case FrameLayer.SledSnowFront:
+                    ChristmasSkin.DrawSledSnow(ctx, f.Box, f.Sled!, front: f.Layer == FrameLayer.SledSnowFront, f.LightBackground);
                     break;
                 case FrameLayer.Body when f.Christmas is { } christmas:
                     f.Sprite.DrawChristmas(ctx, f.Box, f.Pose, f.Color, scaling, f.Skin, christmas);

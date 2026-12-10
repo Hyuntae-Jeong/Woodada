@@ -17,6 +17,7 @@ namespace Woodada.Sprites;
 ///  · 썰매는 루돌프냥이 지나온 길을 몸 길이 하나만큼 뒤에서 따라온다. 벽에서 루돌프냥이 먼저 돌고, 썰매는 그 자리까지 와서 따라 돈다(U턴).
 ///  · 하늘로 뜨기는 사용률과 상관없이 가끔 아무 때나 한다. 땅에서 GroundSeconds만큼 달리다 FlightSeconds만큼 날며 반짝이 꼬리를 남긴다.
 ///  · 땅에서 달릴 때는 썰매 날 뒤로 눈가루가 튄다.
+///  · 개발용 빌드에서는 둘이 합체해 있는 동안 둘레에 눈이 내린다(Snowfall).
 /// 좌표는 트랙(러너 State.X와 같은 화면 좌표)이고, 높이는 바닥에서 아래로 +다(바닥 위는 음수).
 /// 썰매 그림 좌표는 고양이 프레임 픽셀(키 73) 기준이며 2026-12-07 시안의 썰매를 그대로 옮겼다.
 /// </summary>
@@ -79,6 +80,65 @@ public sealed class SledTeam
         public bool Spark;
         public double X, Y, Vx, Vy, R, Age, Life;
         public Color Color;
+    }
+
+    // ───────── 둘레에 내리는 눈 ─────────
+
+    /// <summary>
+    /// 한꺼번에 내리고 있는 눈송이 수. 위에서 막 나타나는 것까지 세서, 또렷이 보이는 건 2~3개쯤이다.
+    /// 많으면 눈 내리는 곳이 상자처럼 보인다(처음엔 화면에 수십 개였다).
+    /// </summary>
+    private const int SnowCount = 4;
+    /// <summary>
+    /// Wind는 한 송이가 금방 지나가고 앞 끝에서 나타나고 뒤 끝에서 흐려지는 동안이 길어서,
+    /// 또렷한 게 2~3개가 되려면 더 자주, 더 많이 만들어야 한다.
+    /// </summary>
+    private const int WindSnowCount = 7;
+    private static readonly (double Min, double Max) WindSnowGapSeconds = (0.15, 0.55);
+    /// <summary>한 송이가 내려앉은 뒤 다음 송이가 생기기까지(초). 한꺼번에 몰려 생기지 않게 띄운다.</summary>
+    private static readonly (double Min, double Max) SnowGapSeconds = (0.3, 1.2);
+    /// <summary>썰매 한 벌 앞뒤로 눈이 더 내리는 너비(몸 키 단위).</summary>
+    private const double SnowMargin = 1.2;
+    /// <summary>바닥에 닿은 눈송이가 녹아 사라지는 시간(초).</summary>
+    internal const double SnowMeltSeconds = 0.35;
+
+    /// <summary>
+    /// 둘이 합체해 있는 동안 둘레에 눈이 내리는지. 지금은 개발용 빌드에서만 켠다.
+    /// 장면 전체에 눈이 내리는 등장 연출은 끈다.
+    /// </summary>
+    public bool Snowfall { get; init; } = AppInfo.IsDev;
+
+    /// <summary>눈이 움직이는 방식.</summary>
+    public enum SnowMotion
+    {
+        /// <summary>위에서 아래로 하늘거리며 내린다. 눈 내리는 곳이 썰매를 따라다닌다.</summary>
+        Fall,
+        /// <summary>제자리에서 천천히 내리는 눈 속을 썰매가 달려 나가서, 눈송이가 앞에서 나타나 뒤로 흘러간다.</summary>
+        Wind,
+    }
+
+    /// <summary>Wind로 정했다(2026-12-10). Fall은 견줘 본 방식으로 남겨 둔다.</summary>
+    internal const SnowMotion DefaultSnowMotion = SnowMotion.Wind;
+    public SnowMotion SnowStyle { get; set; } = DefaultSnowMotion;
+    /// <summary>Wind: 달리면서 맞는 바람. 썰매가 서 있어도 눈송이가 이만큼(몸 키/초) 뒤로 간다.</summary>
+    private const double SnowWind = 0.5;
+
+    /// <summary>눈이 내리는 곳의 가운데(트랙 X)와 반너비(px). 썰매 뒤 끝~루돌프냥 앞 끝에 SnowMargin만큼씩 더 둔다.</summary>
+    internal double SnowCenterX, SnowHalfWidth;
+    /// <summary>눈이 생기는 높이(바닥에서 잰 음수, 띠 맨 위). 여기서부터 내려오며 서서히 나타난다.</summary>
+    internal double SnowTop;
+    internal readonly List<Snowflake> Snow = new();
+    private double _snowGap;
+    private bool _snowPrimed;
+
+    /// <summary>
+    /// 눈송이 하나. X는 SnowCenterX에서 잰 거리라 썰매 한 벌을 따라다니고, Y는 바닥에서 잰다(위가 음수).
+    /// Near면 썰매 앞에 그리는 가까운 눈(크고 진하다), 아니면 뒤에 그리는 먼 눈. Crystal이면 육각 눈결정으로 그린다.
+    /// </summary>
+    internal sealed class Snowflake
+    {
+        public double X, Y, Vy, R, Sway, Phase, Spin, Age, Melt = -1;
+        public bool Near, Crystal;
     }
 
     /// <summary>썰매 한 벌이 몸 위로 더 차지하는 높이(화면 단위): 하늘로 뜬 썰매와 그 위 산타냥·모자, 루돌프냥 뿔까지.</summary>
@@ -154,6 +214,99 @@ public sealed class SledTeam
         // 눈가루는 여전히 루돌프냥 쪽 사용률을 따른다(빨리 달릴수록 많이 튄다).
         SpawnFlecks(dt, deer.Usage, deer, h, u, w);
         StepFlecks(dt, h);
+        if (Snowfall) StepSnow(dt, deer, h, w);
+    }
+
+    /// <summary>
+    /// 둘레에 내리는 눈. 눈 내리는 곳은 썰매 한 벌을 따라다닌다(X는 그 가운데에서 잰다).
+    ///  · Fall: 띠 맨 위에서 생겨 좌우로 하늘거리며 내려오고 바닥에 닿으면 녹는다. 달리는 만큼 뒤로 조금 밀린다.
+    ///  · Wind: 눈송이는 제자리에서 천천히 내리고 썰매가 그 속을 달려 나간다. 그래서 앞에서 나타나 뒤로 흘러간다.
+    ///    가까운 눈은 더 빨리, 먼 눈은 더 느리게 지나가서 깊이가 느껴진다.
+    /// </summary>
+    private void StepSnow(double dt, RunnerInstance deer, double h, double w)
+    {
+        // U턴 중에는 루돌프냥과 썰매가 엇갈려 있으니 둘을 다 감싸게 잡는다.
+        double left = Math.Min(SledX - ChristmasSkin.SledHalfWidth * Unit, deer.State.X);
+        double right = Math.Max(SledX + ChristmasSkin.SledHalfWidth * Unit, deer.State.X + w);
+        double center = (left + right) / 2;
+        // 눈 내리는 곳이 이번에 옮겨 간 거리. 바닥·바람 속 눈은 그만큼 뒤로 가야 제자리에 있는 것처럼 보인다.
+        // 다른 모니터로 옮겨져 크게 뛰었으면 처음부터 다시 뿌린다.
+        double moved = center - SnowCenterX;
+        if (_snowPrimed && Math.Abs(moved) > 4 * w)
+        {
+            Snow.Clear();
+            _snowPrimed = false;
+        }
+        if (!_snowPrimed) moved = 0;
+        SnowCenterX = center;
+        SnowHalfWidth = (right - left) / 2 + SnowMargin * h;
+        double top = SnowTop = -(h + Headroom((int)Math.Ceiling(h)));
+        bool wind = SnowStyle == SnowMotion.Wind;
+        if (!_snowPrimed)
+        {
+            // 합체한 순간부터 내리고 있던 것처럼 흩어서 미리 뿌려 둔다.
+            _snowPrimed = true;
+            for (int i = 0, count = wind ? WindSnowCount : SnowCount; i < count; i++)
+                if (wind) SpawnSnow(h, Rand(-1, 1) * SnowHalfWidth, Rand(0.65 * top, -0.15 * h), Rand(1, 3));
+                else SpawnSnow(h, Spread(), Rand(top, -0.1 * h), Rand(1, 3));
+        }
+        // 녹는 송이는 빼고 세서, 모자라면 조금 기다렸다가 하나 더 만든다. Fall은 맨 위, Wind는 썰매 앞 끝에서.
+        _snowGap -= dt;
+        if (_snowGap <= 0 && Snow.Count(p => p.Melt < 0) < (wind ? WindSnowCount : SnowCount))
+        {
+            if (wind) SpawnSnow(h, Dir * SnowHalfWidth * Rand(0.85, 1), Rand(0.65 * top, -0.15 * h), 0);
+            else SpawnSnow(h, Spread(), top * Rand(0.88, 1), 0);
+            _snowGap = Rand(wind ? WindSnowGapSeconds : SnowGapSeconds);
+        }
+
+        double drift = -Dir * Speed * 0.12;
+        for (int i = Snow.Count - 1; i >= 0; i--)
+        {
+            var p = Snow[i];
+            p.Age += dt;
+            if (p.Melt >= 0)
+            {
+                // 바닥에 닿은 눈은 제자리에 있어야 하니 썰매 한 벌이 옮겨 간 만큼 뒤로 간다.
+                p.X -= moved;
+                p.Melt += dt;
+                if (p.Melt > SnowMeltSeconds) Snow.RemoveAt(i);
+                continue;
+            }
+            if (wind)
+            {
+                double depth = p.Near ? 1.3 : 0.7;
+                p.X -= (moved + Dir * SnowWind * h * dt) * depth;
+                p.Y += (p.Vy * 0.25 + p.Sway * h * Math.Sin(p.Age * 2.2 + p.Phase)) * dt;
+            }
+            else
+            {
+                p.X += (drift + p.Sway * h * Math.Sin(p.Age * 1.6 + p.Phase)) * dt;
+                p.Y += p.Vy * dt;
+            }
+            if (p.Y >= -p.R)
+            {
+                p.Y = -p.R;
+                p.Melt = 0;
+            }
+            if (Math.Abs(p.X) > SnowHalfWidth + h) Snow.RemoveAt(i);
+        }
+    }
+
+    /// <summary>Fall에서 눈송이 X: 두 난수의 평균이라 가운데에 많고 가장자리로 갈수록 드물다. 고르게 뿌리면 경계가 상자처럼 보인다.</summary>
+    private double Spread() => (Rand(-1, 1) + Rand(-1, 1)) / 2 * SnowHalfWidth;
+
+    /// <param name="age">미리 뿌릴 때는 1초 넘게 줘서 처음부터 다 보이게 한다(새 눈송이는 0.5초 동안 나타난다).</param>
+    private void SpawnSnow(double h, double x, double y, double age)
+    {
+        bool near = Random.Shared.NextDouble() < 0.3;
+        bool crystal = near && Random.Shared.NextDouble() < 0.3;
+        Snow.Add(new Snowflake
+        {
+            X = x, Y = y, Age = age, Near = near, Crystal = crystal,
+            R = h * (crystal ? Rand(0.11, 0.14) : near ? Rand(0.06, 0.085) : Rand(0.04, 0.06)),
+            Vy = h * (near ? Rand(0.5, 0.7) : Rand(0.32, 0.48)),
+            Sway = Rand(0.12, 0.28), Phase = Rand(0, Math.PI * 2), Spin = Rand(-1.5, 1.5),
+        });
     }
 
     /// <summary>썰매를 푼다. 두 러너는 따로 달린다.</summary>
@@ -163,6 +316,9 @@ public sealed class SledTeam
         Santa?.Christmas.LeaveSled();
         Deer = Santa = null;
         Flecks.Clear();
+        Snow.Clear();
+        _snowPrimed = false;
+        _snowGap = 0;
         Lift = _snowAcc = _sparkAcc = 0;
         Flying = false;
         _flightTimer = double.NaN;
@@ -345,6 +501,61 @@ internal static partial class ChristmasSkin
             double k = 1 - p.Age / p.Life;
             if (p.Spark) ctx.DrawGeometry(BrushFor(p.Color, k), null, Star4(at, p.R * s * (0.5 + 0.5 * k)));
             else ctx.DrawEllipse(BrushFor(Color.FromRgb(0xF4, 0xF8, 0xFF), 0.85 * k), null, at, p.R * s, p.R * s);
+        }
+    }
+
+    /// <summary>
+    /// 눈송이 색과 테두리. 썰매는 작업표시줄 위 창·바탕화면 앞을 달려서 뒤가 하얀 창일 때도 많다.
+    /// 그래서 흰 눈에 옅은 파랑 테두리를 둘러 어디서나 보이게 하고, 밝은 작업표시줄이면 테두리를 더 진하게 한다.
+    /// </summary>
+    private static double Smooth(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    private static readonly Color SnowFill = Color.FromRgb(0xF6, 0xF9, 0xFF), SnowRim = Color.FromRgb(0x4A, 0x62, 0x86);
+
+    /// <summary>
+    /// 둘레에 내리는 눈. front면 썰매·고양이 앞(가까운 눈), 아니면 뒤(먼 눈).
+    /// box는 왼쪽이 눈 내리는 곳 가운데(SnowCenterX)인 바닥 상자고, 키가 썰매 한 벌 키다.
+    /// </summary>
+    public static void DrawSledSnow(DrawingContext ctx, Rect box, SledTeam team, bool front, bool light)
+    {
+        if (team.Snow.Count == 0) return;
+        double h = team.Height, s = box.Height / Math.Max(1e-6, h);
+        double rimAlpha = light ? 0.7 : 0.55;
+        foreach (var p in team.Snow)
+        {
+            if (p.Near != front) continue;
+            double a = (p.Near ? 0.95 : 0.7) * Math.Min(1, p.Age / 0.5);
+            if (p.Melt >= 0) a *= 1 - p.Melt / SledTeam.SnowMeltSeconds;
+            // 위로는 띠 맨 위에서 내려오는 처음 40% 동안 서서히 나타나고, 옆으로는 가장자리 40%에서 서서히 흐려진다.
+            // 그래야 눈 내리는 곳의 위·옆 경계가 선처럼 보이지 않는다.
+            a *= Smooth((p.Y - team.SnowTop) / (-0.4 * team.SnowTop));
+            a *= 1 - Smooth((Math.Abs(p.X) / team.SnowHalfWidth - 0.6) / 0.4);
+            if (a < 0.03) continue;
+            var at = new Point(box.X + p.X * s, box.Bottom + p.Y * s);
+            // 작업표시줄 크기에서도 점으로 보이게 1px보다 작게는 그리지 않는다.
+            double r = Math.Max(1, p.R * s);
+            if (!p.Crystal)
+            {
+                ctx.DrawEllipse(BrushFor(SnowRim, a * rimAlpha), null, at, r + 0.6, r + 0.6);
+                ctx.DrawEllipse(BrushFor(SnowFill, a), null, at, r, r);
+                continue;
+            }
+            // 눈결정: 가지 셋이 천천히 돈다. 테두리를 먼저 다 그리고 흰 가지를 그 위에 그린다.
+            // 굵기는 0.25px 단위로 맞춰 펜을 덜 만든다.
+            double width = Math.Max(0.75, Math.Round(r * 0.3 * 4) / 4);
+            var rim = PenFor(SnowRim, a * rimAlpha, width + 1.2);
+            var pen = PenFor(SnowFill, a, width);
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < 3; k++)
+                {
+                    double angle = p.Spin * p.Age + k * Math.PI / 3;
+                    var d = new Vector(Math.Cos(angle) * r, Math.Sin(angle) * r);
+                    ctx.DrawLine(pass == 0 ? rim : pen, at - d, at + d);
+                }
         }
     }
 }

@@ -104,7 +104,8 @@ internal sealed class ChristmasReveal : SkinReveal
         }
         _santa.Christmas.Demo = true;
         _runners = new[] { _deer, _santa };
-        _sled = new SledTeam { HoldFlight = true };
+        // 장면 전체에 눈이 내리니 썰매 둘레 눈은 끈다.
+        _sled = new SledTeam { HoldFlight = true, Snowfall = false };
 
         // 처음부터 날고 있고 다리·코가 제 박자에 있게 미리 조금 돌려 둔다. 그동안 흘린 반짝이·선물은 지운다.
         for (int i = 0; i < 150; i++) Advance(1 / 60.0);
