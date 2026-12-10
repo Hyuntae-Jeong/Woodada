@@ -26,7 +26,7 @@
 </div>
 
 > [!NOTE]
-> R4는 2026년 12월 10일 원작 main(`8a84394`)과 R3 개선을 통합한 Windows x64 전용 버전입니다. R4 Windows 빌드 및 실기 검증은 아직 완료되지 않았습니다. 실행 파일의 공개 배포는 라이선스 허락 및 배포 검증을 전제로 합니다. 공개 배포판이 없다면 아래 방법으로 로컬 빌드를 이용해 주세요.
+> v1.1.0은 R4.2(2026년 12월 10일 원작 `8a84394` 통합)를 기반으로 준비 중인 버전입니다. R4.2는 실제 Windows 11의 4모니터 환경에서 빌드·실기 검증을 마쳤습니다. 이번 버전은 별도 빌드 및 배포 검증이 필요하며, 실행 파일의 공개 배포는 기존 에셋 라이선스와 허락을 전제로 합니다. 공개 배포판이 없다면 아래 로컬 빌드 방법을 이용해 주세요.
 
 ## ✨ 이번 포크에서 개선한 기능
 
@@ -64,7 +64,7 @@
 
 개발자의 Windows 11 노트북(AMD Ryzen 7 PRO 4750U, 8코어 / 16스레드)에서 30회 측정한 결과, PDH Processor Time 평균은 1.50%, Processor Utility 평균은 28.43%였어요. Utility로 전환한 후 실제 고양이의 느린 이동 문제가 해결된 것을 확인했어요. 이는 특정 PC에서의 측정 결과이며 모든 Windows 버전에서 작업 관리자와 정확히 같은 값을 보장하는 것은 아니에요.
 
-| 기능 | 원본 Woodada | Multi-Monitor R4 |
+| 기능 | 원본 Woodada | Multi-Monitor |
 |---|---|---|
 | 모니터 선택 | 개별 모니터 | 개별 또는 전체 모니터 |
 | 이동 범위 | 단일 화면 | 전체 화면 좌우 왕복 |
@@ -109,7 +109,7 @@
 
 - **산타냥:** 바쁠수록 선물 상자를 더 자주 던져요.
 - **루돌프냥:** 빨간 코가 빛나고 방울에서 음표가 떠올라요.
-- **썰매 합체:** 두 스킨을 입히면 함께 썰매를 타고 달리며 가끔 날아오르고 눈도 내려요. R4 전체 모니터 모드에서는 루돌프냥의 경로를 기준으로 두 고양이가 함께 이동해요. 경계에서는 썰매 일부가 잠시 잘릴 수 있어요. R4.1은 실제 Windows 4모니터에서 확인했어요. R4.2에서는 **타는 중** 버튼을 누르면 분리되고 **썰매 태우기**를 누르면 다시 합체해요. 스킨은 그대로 유지하고 탑승 설정도 저장해요.
+- **썰매 합체:** 두 스킨을 입히면 함께 썰매를 타고 달리며 가끔 날아오르고 눈도 내려요. 전체 모니터 모드에서는 루돌프냥의 경로를 기준으로 두 고양이가 함께 이동해요. 경계에서는 썰매 일부가 잠시 잘릴 수 있어요. 실제 Windows 4모니터에서 동작을 확인했어요. **타는 중** 버튼을 누르면 분리되고 **썰매 태우기**를 누르면 다시 합체해요. 스킨은 그대로 유지하고 탑승 설정도 저장해요.
 
 미공개 스킨을 포함한 원작자의 공개 조건은 그대로 유지합니다.
 
@@ -132,16 +132,16 @@
 
 ## 🛠️ 소스코드에서 빌드하기
 
-Git과 .NET 10 SDK가 설치된 Windows PowerShell에서 아래 명령을 실행해 주세요. 현재 R4의 대상 프레임워크는 `net10.0`이며, 체크아웃한 소스에 R4 변경사항이 적용되어 있어야 합니다.
+Git과 .NET 10 SDK가 설치된 Windows PowerShell에서 아래 명령을 실행해 주세요. 프로그램 버전은 `Woodada.csproj`에서 관리합니다.
 
 ```powershell
 git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
 cd Woodada-MultiMonitor
 
-dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
+dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
 ```
 
-결과 파일: `dist/Woodada.exe`. 버전 번호와 관계없이 원본 자동 업데이트를 비활성화합니다. R4.1은 .NET 10 LTS를 대상으로 합니다. 원작의 스킨 미리보기 도구는 그대로 보존하며 이 Windows 빌드 대상이 아닙니다. 공개 배포에는 기존 에셋 라이선스 조건이 적용됩니다.
+결과 파일: `dist/Woodada.exe`. 버전 번호와 관계없이 원본 자동 업데이트를 비활성화합니다. .NET 10 LTS를 대상으로 합니다. 원작의 스킨 미리보기 도구는 그대로 보존하며 이 Windows 빌드 대상이 아닙니다. 공개 배포에는 기존 에셋 라이선스 조건이 적용됩니다.
 
 ### 테스트
 
@@ -151,7 +151,7 @@ dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Relea
 dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-R3는 Windows 11의 실제 4모니터 환경에서 확인했습니다. R4는 시즌 기능 통합 테스트를 추가했으며 Windows 빌드 및 시각적 동작 검증은 아직 완료되지 않았습니다.
+R4.2는 실제 Windows 11 4모니터 환경에서 썰매 합체·분리 기능까지 확인했습니다. 현재 리비전은 배포 전 위 테스트를 실행해 주세요.
 
 ## 💬 자주 묻는 질문
 

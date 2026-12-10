@@ -98,7 +98,7 @@ internal sealed class TrayApp : IDisposable
         {
             // macOS는 다른 메뉴 막대 아이콘처럼 한 색으로 칠해지는 템플릿 아이콘을 쓴다.
             Icon = OperatingSystem.IsMacOS() ? AppIcon.LoadMenuBarTemplate() : AppIcon.Load(),
-            ToolTipText = AppInfo.Tag + "Woodada",
+            ToolTipText = AppInfo.Tag + "Woodada Multi-Monitor",
             Menu = _menu,
             IsVisible = true,
         };

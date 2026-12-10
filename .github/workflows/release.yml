@@ -14,4 +14,4 @@ jobs:
       - run: dotnet run --project app/tests/Woodada.RouteTests/Woodada.RouteTests.csproj -c Release
       - run: dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Release
       - run: dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
-      - run: dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0 -o publish
+      - run: dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish

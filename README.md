@@ -26,7 +26,7 @@ An unofficial community fork of [Woodada](https://github.com/Hyuntae-Jeong/Wooda
 </div>
 
 > [!NOTE]
-> R4 integrates upstream main (`8a84394`, December 10, 2026) and the R3 multi-monitor and CPU improvements. Windows x64 only. R4 Windows build and runtime validation are pending. Public binary releases are subject to license clearance and release validation. If no release is available, follow the local build instructions below.
+> Version 1.1.0 is the planned release based on R4.2 (upstream `8a84394`, December 10, 2026). R4.2 was built and manually verified on a four-monitor Windows 11 setup. This version requires its own build and release validation. Public binaries remain subject to the original asset license and permission; if none is available, use the local build instructions below.
 
 ## ✨ What's new in this fork
 
@@ -64,7 +64,7 @@ This fork uses the Windows **Performance Data Helper (PDH)** API, prioritizing `
 
 On the developer's Windows 11 laptop (AMD Ryzen 7 PRO 4750U, 8 cores / 16 threads), a 30-sample diagnostic recorded a mean of 1.50% using PDH Processor Time and 28.43% using PDH Processor Utility. Switching to Utility resolved the observed slow-running behavior in a subsequent manual test. These are measurements from one machine, not a guarantee of exact Task Manager parity on every Windows version.
 
-| Feature | Original Woodada | Multi-Monitor R4 |
+| Feature | Original Woodada | Multi-Monitor |
 |---|---|---|
 | Monitor selection | One monitor | One or all monitors |
 | Horizontal route | Single screen | Entire left-to-right monitor arrangement |
@@ -109,7 +109,7 @@ Santa and Rudolph are available from the **Limited** tab for 500 fish each durin
 
 - **Santa Cat:** tosses gifts more frequently under higher load.
 - **Rudolph Cat:** glowing red nose and musical notes from the bell.
-- **Sled team:** wear both skins to ride together, with occasional flight and snowfall. R4 routes the entire team using Rudolph's position; parts of the sled may be clipped at display edges. R4.1 was tested on a real four-monitor Windows setup. In R4.2, click **Riding** to dismount and **Ride the sled** to reunite them without changing skins. The preference is saved across restarts.
+- **Sled team:** wear both skins to ride together, with occasional flight and snowfall. The multi-monitor mode routes the entire team using Rudolph's position; parts of the sled may be clipped at display edges. On a real four-monitor Windows setup the feature was tested. Click **Riding** to dismount and **Ride the sled** to reunite them without changing skins. The preference is saved across restarts.
 
 Upstream skin availability rules remain unchanged, including unreleased skins.
 
@@ -132,16 +132,16 @@ Utility is used by default when `cpu_mode.txt` is missing, empty or invalid. To 
 
 ## 🛠️ Build from source
 
-Run the following in PowerShell on Windows with Git and the .NET 10 SDK installed (the current R4 target framework is `net10.0`). These commands require the R4 changes to be present in the checked-out source.
+Run the following in PowerShell on Windows with Git and the .NET 10 SDK installed. The project sets its version in `Woodada.csproj`.
 
 ```powershell
 git clone https://github.com/mybrainz-git/Woodada-MultiMonitor.git
 cd Woodada-MultiMonitor
 
-dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=0.0.0
+dotnet publish app/src/Woodada/Woodada.csproj -c Release -r win-x64 --self-contained true -o dist -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
 ```
 
-Output: `dist/Woodada.exe`. Upstream automatic updates are disabled regardless of version. R4.1 targets .NET 10 LTS. The upstream skin-preview tools are preserved as-is and are not part of this Windows build. Public distribution remains subject to the original asset licenses.
+Output: `dist/Woodada.exe`. Upstream automatic updates are disabled regardless of version. The application targets .NET 10 LTS. The upstream skin-preview tools are preserved as-is and are not part of this Windows build. Public distribution remains subject to the original asset licenses.
 
 ### Tests
 
@@ -151,7 +151,7 @@ dotnet run --project app/tests/Woodada.CpuTests/Woodada.CpuTests.csproj -c Relea
 dotnet run --project app/tests/Woodada.IntegrationTests/Woodada.IntegrationTests.csproj -c Release
 ```
 
-R3 was manually validated on one Windows 11 four-monitor setup. R4 adds a seasonal integration test; Windows build and visual validation are pending.
+R4.2 was manually validated on one Windows 11 four-monitor setup, including sleigh boarding and dismounting. Run the tests above on the current revision before packaging a release.
 
 ## 💬 FAQ
 

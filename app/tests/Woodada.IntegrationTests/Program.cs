@@ -20,6 +20,8 @@ internal static class Program
             Console.WriteLine("PASS: " + name); checks++;
         }
         Check(!Updater.IsReleaseBuild, "fork updater disabled independently of version");
+        Check(Updater.Current.Major > 0, "nonzero application version");
+        Check(Woodada.ExternalLinks.HomepageUrl() == "https://github.com/mybrainz-git/Woodada-MultiMonitor/releases", "fork manual release link");
         Check(RewardCatalog.LimitedSaleOpen(new DateTime(2026, 12, 1)), "sale opens Dec 1");
         Check(!RewardCatalog.LimitedSaleOpen(new DateTime(2027, 1, 1)), "sale ends Jan 1");
         Check(RewardCatalog.LimitedPrice == 500, "upstream limited price");
