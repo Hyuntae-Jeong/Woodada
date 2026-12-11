@@ -355,6 +355,14 @@ internal static class SkinPainter
             : new Rect(line - far, box.Y - far, far, box.Height + far * 2);
     }
 
+    /// <summary>
+    /// 그릴 것들을 dx만큼 왼쪽으로 옮긴다. originX만 바꿔 다시 만든 것과 같다(Box와 OriginX만 originX를 쓰고, 입자들은 Box 기준이다).
+    /// 모든 모니터 모드에서 한 번 만든 그림을 모니터마다 제 자리로 옮겨 보여 줄 때 쓴다.
+    /// 다시 만들지 않는 건, AddRunner가 만들면서 스킨 상태(글리치·서리·네온·새끼)를 진행시켜서 한 프레임에 한 번만 불러야 하기 때문이다.
+    /// </summary>
+    public static List<RunnerFrame> Shift(IReadOnlyList<RunnerFrame> frames, double dx) =>
+        frames.Select(f => f with { Box = new Rect(f.Box.X - dx, f.Box.Y, f.Box.Width, f.Box.Height), OriginX = f.OriginX + dx }).ToList();
+
     public static void Draw(DrawingContext ctx, IReadOnlyList<RunnerFrame> frames, double scaling)
     {
         foreach (var f in frames)

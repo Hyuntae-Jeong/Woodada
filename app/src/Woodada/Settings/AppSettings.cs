@@ -29,7 +29,8 @@ public sealed class AppSettings
 
     /// <summary>
     /// 러너가 달릴 모니터(IPlatform.ScreenKey: Windows는 \.\DISPLAY2 같은 장치 이름, macOS는 display:ID).
-    /// null이거나 지금 없는 모니터면 주 모니터. 이름은 예전 설정 파일과 맞추려고 그대로 둔다.
+    /// null이거나 지금 없는 모니터면 주 모니터. ScreenCatalog.AllMonitorsKey("all")면 모든 모니터를 이어 달린다.
+    /// 이름은 예전 설정 파일과 맞추려고 그대로 둔다.
     /// </summary>
     public string? MonitorDeviceName { get; set; }
 

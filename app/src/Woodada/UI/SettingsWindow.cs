@@ -1734,11 +1734,24 @@ internal sealed class SettingsWindow : Window
         string earned = GameArt.FormatCount(_rewards.EarnedFish), spentFish = GameArt.FormatCount(_rewards.Current.SpentFish);
         _fishLine.Text = Loc.T($"지금까지 생선 {earned}개를 모았고, {spentFish}개를 썼어요", $"Earned {earned} fish so far and spent {spentFish}");
 
-        if (ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is not { } screen)
+        var screens = ScreenCatalog.ResolveAll(Screens, _working.MonitorDeviceName);
+        if (screens.Count > 1)
+        {
+            // 모니터마다 1px 길이가 달라서, 고양이가 지나간 모니터의 길이로 그때그때 환산한다.
+            int measured = screens.Count(s => MonitorPitch.For(s).Measured);
+            _pitchNote.Text = measured == screens.Count
+                ? Loc.T($"모니터 {screens.Count}대를 지날 때마다 그 모니터의 실제 크기로 1px 길이를 계산해요",
+                    $"Measured with the real size of each of the {screens.Count} monitors as the cat passes it")
+                : Loc.T($"모니터 {screens.Count}대를 지날 때마다 그 모니터의 1px 길이로 계산해요 · 크기를 알 수 없는 {screens.Count - measured}대는 화면 배율로 추정",
+                    $"Measured with each of the {screens.Count} monitors' own pixel size as the cat passes · {screens.Count - measured} of unknown size estimated from display scaling");
+            return;
+        }
+        if (screens.Count == 0)
         {
             _pitchNote.Text = "";
             return;
         }
+        var screen = screens[0];
         var pitch = MonitorPitch.For(screen);
         _pitchNote.Text = pitch.Measured
             ? Loc.T($"{pitch.MonitorName ?? "모니터"} 실제 크기({pitch.WidthMm} × {pitch.HeightMm} mm)로 계산했어요 · 1px = {pitch.MillimetersPerPixel:0.000} mm",
@@ -2007,7 +2020,10 @@ internal sealed class SettingsWindow : Window
             _monitorItems = ScreenCatalog.List(Screens).ToList();
             _monitor.ItemsSource = _monitorItems.Select(m => m.Label).ToList();
             // 저장된 모니터가 지금 없으면(분리됨) 실제로 쓰이는 주 모니터를 선택해 보여준다.
-            string? current = ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is { } s ? _platform.ScreenKey(s) : null;
+            // 모든 모니터인데 지금 한 대뿐이면 목록에 그 항목이 없으니, 역시 그 한 대(주 모니터)가 선택된다.
+            string? current = ScreenCatalog.IsAll(_working.MonitorDeviceName) && _monitorItems.Any(m => m.Key == ScreenCatalog.AllMonitorsKey)
+                ? ScreenCatalog.AllMonitorsKey
+                : ScreenCatalog.Resolve(Screens, _working.MonitorDeviceName) is { } s ? _platform.ScreenKey(s) : null;
             int index = _monitorItems.FindIndex(m => m.Key == current);
             _monitor.SelectedIndex = index >= 0 ? index : _monitorItems.Count > 0 ? 0 : -1;
         }

@@ -59,19 +59,37 @@ public static class ScreenCatalog
 {
     public sealed record MonitorItem(string Key, string Label);
 
-    /// <summary>저장된 모니터. 지금 연결돼 있지 않으면 주 모니터로 대체한다.</summary>
+    /// <summary>
+    /// "모든 모니터"를 고르면 설정에 저장하는 값. 실제 모니터 키(Windows \\.\DISPLAY1, macOS display:ID)와 겹치지 않는다.
+    /// 이 값을 모르는 예전 버전은 없는 모니터로 보고 주 모니터에서 달린다.
+    /// </summary>
+    public const string AllMonitorsKey = "all";
+
+    public static bool IsAll(string? key) => key == AllMonitorsKey;
+
+    /// <summary>화면 배치 순서(왼쪽→오른쪽, 같은 열이면 위→아래). 목록 번호와 모든 모니터 모드의 달리는 순서가 같다.</summary>
+    public static IEnumerable<Screen> Ordered(Screens screens) =>
+        screens.All.OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y);
+
+    /// <summary>저장된 모니터. 지금 연결돼 있지 않거나 모든 모니터 모드면 주 모니터로 대체한다.</summary>
     public static Screen? Resolve(Screens screens, string? key)
     {
         var p = PlatformServices.Current;
         return screens.All.FirstOrDefault(s => p.ScreenKey(s) == key) ?? screens.Primary ?? screens.All.FirstOrDefault();
     }
 
+    /// <summary>러너가 달릴 모니터들(달리는 순서대로). 모든 모니터 모드가 아니면 <see cref="Resolve"/> 하나뿐이다.</summary>
+    public static IReadOnlyList<Screen> ResolveAll(Screens screens, string? key)
+    {
+        if (IsAll(key)) return Ordered(screens).ToList();
+        return Resolve(screens, key) is { } screen ? new[] { screen } : Array.Empty<Screen>();
+    }
+
     public static IReadOnlyList<MonitorItem> List(Screens screens)
     {
         var p = PlatformServices.Current;
         // 화면 배치 순서(왼쪽→오른쪽)대로 번호를 붙여야 사용자가 보는 배치와 맞는다.
-        return screens.All
-            .OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y)
+        var items = Ordered(screens)
             .Select((s, i) =>
             {
                 var tags = new List<string>();
@@ -81,5 +99,11 @@ public static class ScreenCatalog
                 return new MonitorItem(p.ScreenKey(s), $"{Loc.T("모니터", "Monitor")} {i + 1} — {s.Bounds.Width}×{s.Bounds.Height}{suffix}");
             })
             .ToList();
+        // 모니터가 하나뿐이면 고를 의미가 없어 넣지 않는다. 이미 저장돼 있어도 그 한 대에서 똑같이 달린다.
+        if (items.Count > 1)
+            items.Insert(0, new MonitorItem(AllMonitorsKey, Loc.T(
+                $"모든 모니터 — 모니터 1부터 {items.Count}까지 이어 달리기",
+                $"All monitors — run across monitors 1 to {items.Count}")));
+        return items;
     }
 }

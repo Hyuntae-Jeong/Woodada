@@ -12,8 +12,26 @@ using Woodada.Stats;
 namespace Woodada.Rendering;
 
 /// <summary>프레임 루프: 지표 샘플링 → 러너 이동 → 오버레이 창에 그리기. 모든 OS에서 같은 코드다.</summary>
+/// <remarks>
+/// 모든 모니터 모드에서는 모니터들의 작업표시줄을 왼쪽부터 이어 붙인 트랙 하나(<see cref="_track"/>) 위에서
+/// 러너·털실·스티커·썰매가 한 모니터일 때와 똑같이 움직인다. 그림도 트랙 좌표로 한 번 만들고, 모니터마다 창을 하나씩 두어
+/// 자기 구간만큼 옮겨 보여 준다. 그래서 모니터를 넘어가도 잔상·새끼·서리·포탈이 끊기지 않고, 경계에 걸친 고양이는 양쪽에 반씩 보인다.
+/// 모니터가 하나면 트랙이 그 작업표시줄과 같은 화면 좌표라 예전과 똑같다.
+/// </remarks>
 internal sealed class OverlayController : IDisposable
 {
+    /// <summary>러너가 달리는 모니터 하나와 그 모니터가 트랙에서 맡은 구간.</summary>
+    private sealed class Display
+    {
+        public required Screen Screen { get; init; }
+        public required Runway Runway { get; init; }
+        public required PixelPitch Pitch { get; init; }
+        /// <summary>이 모니터 작업표시줄 왼쪽 끝이 트랙에서 놓이는 자리.</summary>
+        public required int TrackLeft { get; init; }
+        public int TrackRight => TrackLeft + Runway.Width;
+        public bool FullScreen { get; set; }
+    }
+
     private const double SampleInterval = 0.5;
     private const double GeometryInterval = 1.0;
     private const double TopmostInterval = 0.5;
@@ -28,8 +46,11 @@ internal sealed class OverlayController : IDisposable
     private readonly IPlatform _platform = PlatformServices.Current;
     private readonly SettingsStore _store;
     private readonly StatsStore _stats;
-    /// <summary>캡처에서 빼는 방식이 바뀌면 새로 만든다(<see cref="EnsureWindowMode"/>).</summary>
-    private OverlayWindow _window;
+    /// <summary>
+    /// 모니터(<see cref="_displays"/>)마다 하나씩, 같은 순서로. 첫 창은 늘 있고 모니터 목록(Screens)을 읽는 데도 쓴다.
+    /// 캡처에서 빼는 방식이 바뀌면 모두 새로 만든다(<see cref="SyncWindows"/>).
+    /// </summary>
+    private readonly List<OverlayWindow> _windows = new();
     private readonly DispatcherTimer _timer = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<RunnerInstance> _runners = new();
@@ -46,10 +67,9 @@ internal sealed class OverlayController : IDisposable
     /// <summary>이 시각(_clock 초)까지 전체 화면 여부를 자주 본다.</summary>
     private double _fastFullScreenUntil;
     private readonly IDisposable _foregroundWatch;
-    private Screen? _screen;
-    private Runway _runway;
-    private PixelPitch _pitch = new(0.25, false, null, 0, 0);
-    private bool _fullScreenApp;
+    private readonly List<Display> _displays = new();
+    /// <summary>러너가 실제로 달리는 트랙. 모니터 구간들을 이어 붙인 것이라 GroundY·HangBelow는 쓰지 않는다(모니터마다 다르다).</summary>
+    private Runway _track;
     private bool _lightBar;
 
     public OverlayController(SettingsStore store, StatsStore stats)
@@ -57,7 +77,7 @@ internal sealed class OverlayController : IDisposable
         _store = store;
         _stats = stats;
         Sampler = new MetricSampler();
-        _window = CreateWindow(NeedsLayeredWindow(store.Current));
+        _windows.Add(CreateHostWindow(NeedsLayeredWindow(store.Current)));
         _store.Changed += (_, _) => ApplySettings();
 
         ApplySettings();
@@ -81,22 +101,39 @@ internal sealed class OverlayController : IDisposable
     private bool NeedsLayeredWindow(AppSettings settings) =>
         settings.HideFromCapture && _platform.CanHideFromCapture && _platform.CaptureHidingNeedsLayeredSurface;
 
-    private OverlayWindow CreateWindow(bool layered)
+    private OverlayWindow Host => _windows[0];
+
+    private OverlayWindow CreateHostWindow(bool layered)
     {
         var window = new OverlayWindow(layered);
         window.Screens.Changed += OnDisplayChanged;
         return window;
     }
 
-    /// <summary>그리는 방식이 설정과 다르면 창을 바꾼다. 새 창은 다음 프레임에 뜬다.</summary>
-    private void EnsureWindowMode(AppSettings settings)
+    /// <summary>
+    /// 창을 모니터 수만큼 맞추고, 그리는 방식이 설정과 다르면 모두 바꾼다. 새 창은 다음 프레임에 뜬다.
+    /// 모니터 순서가 바뀌어 창이 다른 모니터를 맡게 돼도 다음 Present에서 그 자리·배율로 옮겨 간다.
+    /// </summary>
+    private void SyncWindows()
     {
+        var settings = _store.Current;
         bool layered = NeedsLayeredWindow(settings);
-        if (_window.IsLayered == layered) return;
-        var old = _window;
-        _window = CreateWindow(layered);
-        old.Screens.Changed -= OnDisplayChanged;
-        old.Close();
+        if (Host.IsLayered != layered)
+        {
+            var old = _windows.ToList();
+            _windows.Clear();
+            _windows.Add(CreateHostWindow(layered));
+            old[0].Screens.Changed -= OnDisplayChanged;
+            foreach (var w in old) w.Close();
+        }
+        int want = Math.Max(1, _displays.Count);
+        while (_windows.Count < want) _windows.Add(new OverlayWindow(layered));
+        while (_windows.Count > want)
+        {
+            _windows[^1].Close();
+            _windows.RemoveAt(_windows.Count - 1);
+        }
+        foreach (var w in _windows) w.SetCaptureVisible(!settings.HideFromCapture);
     }
 
     private void OnDisplayChanged(object? sender, EventArgs e)
@@ -109,10 +146,8 @@ internal sealed class OverlayController : IDisposable
     private void ApplySettings()
     {
         var settings = _store.Current;
-        RefreshEnvironment(); // 모니터가 바뀌었을 수 있으니 다음 주기를 기다리지 않고 바로 다시 잡는다
+        RefreshEnvironment(); // 모니터가 바뀌었을 수 있으니 다음 주기를 기다리지 않고 바로 다시 잡는다. 창도 여기서 맞춘다.
         _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, 1000 / settings.FramesPerSecond));
-        EnsureWindowMode(settings);
-        _window.SetCaptureVisible(!settings.HideFromCapture);
 
         var existing = _runners.ToDictionary(r => r.Config.Id);
         _runners.Clear();
@@ -135,24 +170,44 @@ internal sealed class OverlayController : IDisposable
     private void RefreshEnvironment()
     {
         var settings = _store.Current;
-        _screen = ScreenCatalog.Resolve(_window.Screens, settings.MonitorDeviceName);
-        if (_screen is not { } screen)
+        _displays.Clear();
+        int next = 0;
+        foreach (var screen in ScreenCatalog.ResolveAll(Host.Screens, settings.MonitorDeviceName))
         {
-            _runway = default;
-            return;
+            var runway = Runway.FromBar(_platform.FindBar(screen));
+            // 작업표시줄 사각형이 화면 밖으로 조금 걸쳐 나오는 때가 있다. 옆 모니터 구간과 겹치지 않게 화면 안으로 자른다.
+            runway = runway with { Left = Math.Max(runway.Left, screen.Bounds.X), Right = Math.Min(runway.Right, screen.Bounds.Right) };
+            if (runway.Width <= 0) continue;
+            // 첫 구간은 화면 좌표 그대로 둔다. 모니터가 하나면 트랙이 작업표시줄과 같아 예전과 똑같다.
+            if (_displays.Count == 0) next = runway.Left;
+            _displays.Add(new Display { Screen = screen, Runway = runway, Pitch = MonitorPitch.For(screen), TrackLeft = next });
+            next += runway.Width;
         }
-        _runway = Runway.FromBar(_platform.FindBar(screen));
-        _pitch = MonitorPitch.For(screen);
+        _track = _displays.Count == 0 ? default : new Runway(_displays[0].TrackLeft, next, 0, HangBelow: false);
         _lightBar = SafeIsBarLight();
         RefreshFullScreen();
+        SyncWindows();
     }
 
     /// <summary>전체 화면 여부만 다시 본다. 가벼워서 맨 앞 창이 바뀐 직후 자주 불러도 된다.</summary>
     private void RefreshFullScreen()
     {
         var settings = _store.Current;
-        _fullScreenApp = _screen is { } screen && settings.HideInFullScreen && _platform.CanDetectFullScreen
-            && _platform.IsFullScreenAppActive(screen);
+        bool check = settings.HideInFullScreen && _platform.CanDetectFullScreen;
+        foreach (var d in _displays) d.FullScreen = check && _platform.IsFullScreenAppActive(d.Screen);
+    }
+
+    /// <summary>트랙 위 x가 놓인 모니터. 양 끝 밖이면 가까운 끝 모니터.</summary>
+    private Display DisplayAt(double x)
+    {
+        foreach (var d in _displays)
+            if (x < d.TrackRight) return d;
+        return _displays[^1];
+    }
+
+    private void HideAll()
+    {
+        foreach (var w in _windows) w.HideOverlay();
     }
 
     private void Tick()
@@ -186,32 +241,38 @@ internal sealed class OverlayController : IDisposable
             }
         }
 
-        if (_runners.Count == 0 || _fullScreenApp || _runway.Width <= 0)
+        // 모든 모니터 모드에서는 모든 모니터가 전체 화면 앱에 가려졌을 때만 멈춘다. 하나라도 보이면 트랙 전체가 계속 돈다.
+        if (_runners.Count == 0 || _track.Width <= 0 || _displays.All(d => d.FullScreen))
         {
-            _window.HideOverlay();
+            HideAll();
             return;
         }
 
+        bool anyVisible = false;
         foreach (var r in _runners)
         {
-            double moved = r.Update(dt, Sampler.Read(r.Config.Metric), _runway);
+            double moved = r.Update(dt, Sampler.Read(r.Config.Metric), _track);
             // 지금 달리는 모니터 기준으로 바로 환산해 둔다. 나중에 합계를 한꺼번에 바꾸면
             // 모니터를 옮겨 다닌 기록이 한 모니터 기준으로 뭉개진다.
-            _stats.Add(r.Config.Id, moved, moved / Math.Max(1, r.BodySize.Width), moved * _pitch.MillimetersPerPixel);
+            // 전체 화면 앱에 가려진 모니터를 지나는 동안은 보이지 않으니 기록에 넣지 않는다.
+            var on = DisplayAt(r.State.X + r.BodySize.Width / 2);
+            if (on.FullScreen) continue;
+            anyVisible = true;
+            _stats.Add(r.Config.Id, moved, moved / Math.Max(1, r.BodySize.Width), moved * on.Pitch.MillimetersPerPixel);
         }
-        _yarn.Step(dt, _runners, _runway);
-        _daku.Step(dt, _runners, _runway);
+        _yarn.Step(dt, _runners, _track);
+        _daku.Step(dt, _runners, _track);
         _sled.Step(dt, _runners);
-        // 생선은 러너 기록과 따로 센다. 한 마리라도 떠 있으면 켜고 끈 것과 상관없이 CPU·메모리 몫이 다 쌓인다.
-        // 둘 다 끄거나 숨어 있으면 위에서 이미 돌아갔으니 쌓이지 않는다.
-        _stats.AddFish(_fish.Advance(dt, Sampler));
+        // 생선은 러너 기록과 따로 센다. 한 마리라도 보이면 켜고 끈 것과 상관없이 CPU·메모리 몫이 다 쌓인다.
+        // 둘 다 끄거나 숨어 있으면(가려진 모니터에만 있어도) 쌓이지 않는다.
+        if (anyVisible) _stats.AddFish(_fish.Advance(dt, Sampler));
         _stats.SaveIfDue();
         Render();
 
         _topmostAcc += dt;
         if (_topmostAcc >= TopmostInterval)
         {
-            _window.BringToTop();
+            foreach (var w in _windows) w.BringToTop();
             _topmostAcc = 0;
         }
     }
@@ -224,18 +285,28 @@ internal sealed class OverlayController : IDisposable
         stripHeight = Math.Max(stripHeight, (int)Math.Ceiling(_daku.Reach) + 2);
         // 썰매는 하늘로 뜨고 그 위에 산타냥이 앉으니 썰매 한 벌 키만큼 더 둔다.
         if (_sled.Active) stripHeight = Math.Max(stripHeight, (int)Math.Ceiling(_sled.Height) + SledTeam.Headroom((int)Math.Ceiling(_sled.Height)));
-        var strip = _runway.GetStrip(stripHeight);
         double seconds = _clock.Elapsed.TotalSeconds;
 
+        // 트랙 좌표로 한 번만 만든다(SkinPainter.Shift 참고). 모니터마다 띠 높이가 같아 바닥선도 같다.
         var frames = new List<RunnerFrame>();
-        SkinPainter.AddDaku(frames, _daku, strip.X, strip.Height);
-        SkinPainter.AddYarn(frames, _yarn, front: false, strip.X, strip.Height, _lightBar);
+        SkinPainter.AddDaku(frames, _daku, 0, stripHeight);
+        SkinPainter.AddYarn(frames, _yarn, front: false, 0, stripHeight, _lightBar);
         foreach (var r in _runners)
-            if (!_sled.Rides(r)) SkinPainter.AddRunner(frames, r, strip.X, strip.Height, seconds, _lightBar);
-        SkinPainter.AddSled(frames, _sled, strip.X, strip.Height, _lightBar);
-        SkinPainter.AddYarn(frames, _yarn, front: true, strip.X, strip.Height, _lightBar);
+            if (!_sled.Rides(r)) SkinPainter.AddRunner(frames, r, 0, stripHeight, seconds, _lightBar);
+        SkinPainter.AddSled(frames, _sled, 0, stripHeight, _lightBar);
+        SkinPainter.AddYarn(frames, _yarn, front: true, 0, stripHeight, _lightBar);
 
-        _window.Present(strip, frames, _runway.HangBelow);
+        for (int i = 0; i < _displays.Count; i++)
+        {
+            var d = _displays[i];
+            if (d.FullScreen)
+            {
+                _windows[i].HideOverlay();
+                continue;
+            }
+            // 모니터 구간 밖의 그림은 창 밖이라 잘려서 안 보인다. 경계에 걸친 고양이는 양쪽 창에 나뉘어 보인다.
+            _windows[i].Present(d.Runway.GetStrip(stripHeight), SkinPainter.Shift(frames, d.TrackLeft), d.Runway.HangBelow);
+        }
     }
 
     /// <summary>테마를 못 읽어도(레지스트리 권한 등) 러너는 계속 달려야 하니 어두운 막대로 본다.</summary>
@@ -251,9 +322,9 @@ internal sealed class OverlayController : IDisposable
     public void Dispose()
     {
         _foregroundWatch.Dispose();
-        _window.Screens.Changed -= OnDisplayChanged;
+        Host.Screens.Changed -= OnDisplayChanged;
         _timer.Stop();
         _stats.Save();
-        _window.Close();
+        foreach (var w in _windows) w.Close();
     }
 }
