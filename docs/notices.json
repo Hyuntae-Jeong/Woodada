@@ -1,6 +1,18 @@
 {
-  "updated": "2026-11-26",
+  "updated": "2026-12-12",
   "notices": [
+    {
+      "id": "2026-12-multi-monitor",
+      "date": "2026-12-12",
+      "title": {
+        "ko": "고양이에게 더 넓은 세상을 보여 주세요",
+        "en": "Show your cat a bigger world"
+      },
+      "body": {
+        "ko": "모니터를 두 대 이상 쓰시나요? 그동안 고양이는 모니터 한 대에서만 왔다 갔다 했어요. 이제는 왼쪽 모니터 끝에서 오른쪽 모니터 끝까지 작업표시줄을 이어서 달려요. 고양이도 드디어 옆 동네 구경을 가게 됐어요.\n\n켜는 방법은 간단해요. 설정 → 일반 → 달릴 모니터에서 맨 위의 \"모든 모니터\"를 고르면 돼요. 모니터 목록에는 \"모니터 1\" 대신 모니터 이름(예: Dell U2720Q)이 보여서 어느 화면인지 알아보기 쉬워졌어요.\n\n스페셜 스킨 효과도 모니터를 넘어갈 때 끊기지 않아요. 게임처럼 전체 화면을 쓰는 모니터에서는 고양이가 잠깐 숨어요.\n\nv2.1.0부터 쓸 수 있어요. 앱이 켜져 있으면 자동으로 업데이트돼요.",
+        "en": "Using two or more monitors? Until now, the cat paced back and forth on just one screen. Now it runs along your taskbars from the leftmost monitor all the way to the rightmost. Your cat finally gets to see the neighborhood.\n\nTo turn it on, go to Settings → General → Monitor and pick \"All monitors\" at the top. The list now shows monitor names (like Dell U2720Q) instead of \"Monitor 1\", so it's easier to tell which screen is which.\n\nSpecial skin effects keep going as the cat crosses from one monitor to the next. On a monitor running something full screen, like a game, the cat hides for a moment.\n\nAvailable from v2.1.0. Woodada updates itself while it's running."
+      }
+    },
     {
       "id": "2026-11-runner-artist",
       "date": "2026-11-26",
