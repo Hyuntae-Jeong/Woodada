@@ -76,6 +76,14 @@ internal static class MacNative
     [DllImport(CoreGraphics)]
     public static extern CGSize CGDisplayScreenSize(uint display);
 
+    /// <summary>EDID의 제조사 코드(PNP ID). 모르면 0xFFFFFFFF.</summary>
+    [DllImport(CoreGraphics)]
+    public static extern uint CGDisplayVendorNumber(uint display);
+
+    [DllImport(CoreGraphics)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool CGDisplayIsBuiltin(uint display);
+
     // ---- Objective-C: NSWindow 설정 ----
     [DllImport(LibObjC, CharSet = CharSet.Ansi)]
     public static extern IntPtr sel_registerName(string name);

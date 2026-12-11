@@ -88,22 +88,93 @@ public static class ScreenCatalog
     public static IReadOnlyList<MonitorItem> List(Screens screens)
     {
         var p = PlatformServices.Current;
-        // 화면 배치 순서(왼쪽→오른쪽)대로 번호를 붙여야 사용자가 보는 배치와 맞는다.
-        var items = Ordered(screens)
+        var ordered = Ordered(screens).ToList();
+        var names = ordered.Select(ModelName).ToList();
+        var items = ordered
             .Select((s, i) =>
             {
                 var tags = new List<string>();
                 if (s.IsPrimary) tags.Add(Loc.T("주 모니터", "main"));
                 if (!p.FindBar(s).HasBar) tags.Add(Loc.T($"{p.BarName} 없음 → 화면 아래", $"no {p.BarName} → bottom of screen"));
                 string suffix = tags.Count > 0 ? $" ({string.Join(", ", tags)})" : "";
-                return new MonitorItem(p.ScreenKey(s), $"{Loc.T("모니터", "Monitor")} {i + 1} — {s.Bounds.Width}×{s.Bounds.Height}{suffix}");
+                return new MonitorItem(p.ScreenKey(s), $"{Title(names, i)} — {s.Bounds.Width}×{s.Bounds.Height}{suffix}");
             })
             .ToList();
         // 모니터가 하나뿐이면 고를 의미가 없어 넣지 않는다. 이미 저장돼 있어도 그 한 대에서 똑같이 달린다.
         if (items.Count > 1)
-            items.Insert(0, new MonitorItem(AllMonitorsKey, Loc.T(
-                $"모든 모니터 — 모니터 1부터 {items.Count}까지 이어 달리기",
-                $"All monitors — run across monitors 1 to {items.Count}")));
+            items.Insert(0, new MonitorItem(AllMonitorsKey, Loc.T("모든 모니터", "All monitors")));
         return items;
     }
+
+    /// <summary>
+    /// 목록에 보일 이름. 모델명이 있으면 모델명, 같은 모델이 여러 대면 왼쪽부터 #1, #2를 붙인다.
+    /// 모델명을 모르면(TV·프로젝터·원격 데스크톱, 이름을 안 알려 주는 노트북 화면 등) 배치 순서대로 "모니터 N"이다.
+    /// </summary>
+    private static string Title(IReadOnlyList<string?> names, int index)
+    {
+        if (names[index] is not { } name) return $"{Loc.T("모니터", "Monitor")} {index + 1}";
+        int same = names.Count(n => n == name);
+        if (same == 1) return name;
+        int nth = names.Take(index).Count(n => n == name) + 1;
+        return $"{name} #{nth}";
+    }
+
+    /// <summary>
+    /// 모니터 모델명. OS가 알려 주는 이름(Windows 디스플레이 설정·macOS 디스플레이 설정과 같은 이름)을 먼저 쓰고,
+    /// 없으면 EDID에서 읽은 이름. 둘 다 없으면 null.
+    /// 모델명에는 제조사가 빠진 경우가 많아(VX3276-QHD) 아는 제조사면 앞에 붙인다(ViewSonic VX3276-QHD).
+    /// </summary>
+    private static string? ModelName(Screen screen)
+    {
+        string? name = screen.DisplayName?.Trim();
+        // 이름 대신 \\.\DISPLAY1 같은 장치 경로가 오는 경우도 이름이 없는 것으로 본다.
+        if (string.IsNullOrEmpty(name) || name.StartsWith(@"\\", StringComparison.Ordinal)) name = null;
+        name ??= MonitorPitch.For(screen).MonitorName;
+        if (name is null) return null;
+        return MonitorBrands.Find(PlatformServices.Current.MonitorVendorId(screen)) is { } brand
+               && !name.StartsWith(brand, StringComparison.OrdinalIgnoreCase)
+            ? $"{brand} {name}"
+            : name;
+    }
+}
+
+/// <summary>
+/// EDID 제조사 코드(PNP ID) → 사람들이 아는 브랜드 이름. 모니터 브랜드만 넣는다.
+/// 노트북 패널 회사(LGD, AUO, BOE…)나 모르는 코드는 붙이지 않는다. "VSC"처럼 세 글자만 보이면 오히려 알아보기 어렵다.
+/// </summary>
+public static class MonitorBrands
+{
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        ["ACI"] = "ASUS", ["AUS"] = "ASUS",
+        ["ACR"] = "Acer",
+        ["AOC"] = "AOC",
+        ["APP"] = "Apple",
+        ["BNQ"] = "BenQ",
+        ["DEL"] = "Dell",
+        ["ENC"] = "EIZO",
+        ["GBT"] = "GIGABYTE",
+        ["GSM"] = "LG",
+        ["HPN"] = "HP", ["HWP"] = "HP",
+        ["IVM"] = "iiyama",
+        ["LEN"] = "Lenovo",
+        ["MSI"] = "MSI",
+        ["NEC"] = "NEC",
+        ["PHL"] = "Philips",
+        ["SAM"] = "Samsung",
+        ["SNY"] = "Sony",
+        ["VSC"] = "ViewSonic",
+        ["XMI"] = "Xiaomi",
+    };
+
+    public static string? Find(ushort? vendorId) =>
+        vendorId is { } id && Names.TryGetValue(Code(id), out var name) ? name : null;
+
+    /// <summary>16비트 값에 5비트씩 세 글자가 들어 있다(1 = A … 26 = Z).</summary>
+    public static string Code(ushort id) => new(new[]
+    {
+        (char)('A' - 1 + (id >> 10 & 0x1F)),
+        (char)('A' - 1 + (id >> 5 & 0x1F)),
+        (char)('A' - 1 + (id & 0x1F)),
+    });
 }

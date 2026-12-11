@@ -51,6 +51,12 @@ internal interface IPlatform
     /// <summary>모니터 실제 크기. 알 수 없으면 null(화면 배율로 추정한다).</summary>
     MonitorSize? MeasureMonitor(Screen screen);
 
+    /// <summary>
+    /// 모니터 제조사 코드(EDID 8·9바이트, 세 글자 PNP ID를 16비트로 줄인 값. 예: DEL, GSM).
+    /// 모르거나 노트북·맥 내장 화면처럼 제조사를 붙이면 어색한 경우 null.
+    /// </summary>
+    ushort? MonitorVendorId(Screen screen);
+
     /// <summary>게임·발표처럼 전체 화면 앱이 이 모니터를 덮고 있는지. 다른 모니터의 전체 화면은 상관없다.</summary>
     bool IsFullScreenAppActive(Screen screen);
 

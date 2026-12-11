@@ -274,6 +274,23 @@ internal sealed class WindowsPlatform : IPlatform
     }
 
     /// <summary>
+    /// 노트북 내장 화면은 패널 회사(LGD, AUO, BOE 등) 코드가 오는데, 브랜드 표에 없어 붙지 않는다.
+    /// </summary>
+    public ushort? MonitorVendorId(Screen screen)
+    {
+        try
+        {
+            if (DeviceName(screen) is not { } device || ReadEdid(device) is not { } e) return null;
+            if (e.Length < 10 || !e.AsSpan(0, 8).SequenceEqual(EdidHeader)) return null;
+            return (ushort)(e[8] << 8 | e[9]);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// \\.\DISPLAY1 → 모니터 장치 경로(\\?\DISPLAY#VSCE635#5&amp;6d461c1&amp;0&amp;UID4353#{…}) →
     /// HKLM\SYSTEM\CurrentControlSet\Enum\DISPLAY\VSCE635\5&amp;6d461c1&amp;0&amp;UID4353\Device Parameters\EDID
     /// </summary>

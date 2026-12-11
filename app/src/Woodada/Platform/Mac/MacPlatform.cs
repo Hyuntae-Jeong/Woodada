@@ -122,6 +122,21 @@ internal sealed class MacPlatform : IPlatform
         }
     }
 
+    /// <summary>내장 화면은 이름이 "내장 Retina 디스플레이"라 Apple을 붙이면 어색해서 뺀다.</summary>
+    public ushort? MonitorVendorId(Screen screen)
+    {
+        try
+        {
+            if (DisplayId(screen) is not { } id || MacNative.CGDisplayIsBuiltin(id)) return null;
+            uint vendor = MacNative.CGDisplayVendorNumber(id);
+            return vendor is > 0 and <= ushort.MaxValue ? (ushort)vendor : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public bool IsFullScreenAppActive(Screen screen)
     {
         try { return MacFullScreen.IsActive(DisplayId(screen)); }
