@@ -290,6 +290,21 @@ public sealed class RewardStore
         Save();
     }
 
+    /// <summary>
+    /// 개발용: 이 빌드에서 보이는 스페셜 스킨을 모두 준다. 한정 판매 스킨과 그 덤 색까지 준다(스킨을 하나씩 입혀 보려고).
+    /// 생선은 쓰지 않고, 꽝 연속 횟수는 다 모은 상태처럼 0으로 둔다.
+    /// </summary>
+    public void DevFillSkins()
+    {
+        foreach (var info in RewardCatalog.AvailableSkins.Where(s => !OwnsSkin(s.Skin)))
+        {
+            Current.Skins.Add(RunnerSkins.ToId(info.Skin)!);
+            if (BonusColorToGet(info) is { } bonus) Current.Colors.Add(bonus.Id);
+        }
+        Current.GachaMissStreak = 0;
+        Save();
+    }
+
     // ───────────────────────── 새 스킨(NEW) ─────────────────────────
 
     /// <summary>

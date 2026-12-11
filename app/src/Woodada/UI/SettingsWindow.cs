@@ -1033,6 +1033,9 @@ internal sealed class SettingsWindow : Window
         addFish.Click += (_, _) => _rewards.DevAddFish(5000);
         var clear = new GameButton(Loc.T("도감 비우기", "Clear collection"));
         clear.Click += (_, _) => ClearSkinsForDev();
+        var fill = new GameButton(Loc.T("도감 채우기", "Fill collection"));
+        ToolTip.SetTip(fill, Loc.T("한정 판매 스킨까지 모든 스킨을 줘요", "Gives every skin, limited ones included"));
+        fill.Click += (_, _) => FillSkinsForDev();
         // 없는 스킨을 모두 방금 나온 새 스킨으로 만든다. 탭 빨간 점은 다른 탭으로 갔다 오면 보인다.
         var resetNew = new GameButton(Loc.T("NEW 다시 켜기", "Reset NEW"));
         resetNew.Click += (_, _) =>
@@ -1055,7 +1058,7 @@ internal sealed class SettingsWindow : Window
 
         var title = Label(Loc.T("개발용", "Dev"), GameArt.FontBody, Color.FromRgb(0x8A, 0x64, 0x10), FontWeight.Bold);
         var pickLabel = Label(Loc.T("결과", "Result"), GameArt.FontBody, GameArt.Text);
-        foreach (var c in new Control[] { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew, reveal })
+        foreach (var c in new Control[] { title, pickLabel, _devPick, _devFree, addFish, clear, fill, resetNew, reveal })
         {
             c.VerticalAlignment = VerticalAlignment.Center;
             c.Margin = new Thickness(0, 2, 12, 2);
@@ -1069,7 +1072,7 @@ internal sealed class SettingsWindow : Window
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 4),
             Margin = new Thickness(0, 10, 0, 0),
-            Child = new WrapPanel { Children = { title, pickLabel, _devPick, _devFree, addFish, clear, resetNew, reveal } },
+            Child = new WrapPanel { Children = { title, pickLabel, _devPick, _devFree, addFish, clear, fill, resetNew, reveal } },
         };
     }
 
@@ -1213,6 +1216,19 @@ internal sealed class SettingsWindow : Window
         _resultRow.IsVisible = false;
         RefreshGacha();
         RefreshSkinTiles();
+    }
+
+    /// <summary>개발용: 모든 스킨을 한 번에 준다. 여러 스킨을 입혀 보려고 하나씩 뽑지 않아도 되게.</summary>
+    private void FillSkinsForDev()
+    {
+        if (_stage.IsPlaying) return;
+        _rewards.DevFillSkins();
+        _stage.ShowIdle();
+        _pullRow.IsVisible = true;
+        _resultRow.IsVisible = false;
+        RefreshGacha();
+        RefreshSkinTiles();
+        RefreshLimited();
     }
 
     // ───────────────────────── 옷장 탭 ─────────────────────────
