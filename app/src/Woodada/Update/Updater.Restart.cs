@@ -49,4 +49,50 @@ internal static partial class Updater
         }
         return true;
     }
+
+    /// <summary>
+    /// 개발용 앱의 "재시작": 고친 코드가 들어갔는지 보려고 누르는 것이라, 실행 파일을 그대로 띄우지 않고
+    /// dev.cmd(macOS는 dev.sh)를 창에 띄워 다시 빌드한 뒤 띄운다. 빌드 출력과 오류가 그 창에 보인다.
+    /// 스크립트는 이 앱이 끝나길 기다렸다가 빌드한다(실행 파일이 잠겨 있으면 덮어쓰지 못한다).
+    /// 실행 파일 위쪽 폴더에서 스크립트를 못 찾으면 false이고, 그때는 그냥 재시작한다.
+    /// 성공하면 true이고, 호출한 쪽은 바로 종료해야 한다.
+    /// </summary>
+    public static bool StartDevRebuild()
+    {
+        string script = OperatingSystem.IsWindows() ? "dev.cmd" : "dev.sh";
+        if (FindDevScript(script) is not { } path) return false;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                // 셸 실행이라 새 콘솔 창이 뜬다. 빌드가 실패하면 그 창이 오류를 보여 주고 멈춰 있다.
+                var start = new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! };
+                start.ArgumentList.Add("restart");
+                Process.Start(start);
+            }
+            else
+            {
+                // 터미널 창에서 돌려야 빌드 출력이 보인다. open은 인자를 넘길 수 없어 스크립트를 그대로 연다.
+                var (code, error) = Run("/usr/bin/open", "-a", "Terminal", path);
+                if (code != 0) throw new IOException(error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"재시작: 다시 빌드하지 못했습니다: {ex.Message}");
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>실행 파일(app/src/Woodada/bin/Debug/net9.0/)에서 위로 올라가며 app/dev.cmd를 찾는다.</summary>
+    private static string? FindDevScript(string name)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            string path = Path.Combine(dir.FullName, name);
+            if (File.Exists(path) && Directory.Exists(Path.Combine(dir.FullName, "src", "Woodada"))) return path;
+        }
+        return null;
+    }
 }

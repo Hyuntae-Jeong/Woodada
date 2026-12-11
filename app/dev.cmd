@@ -14,6 +14,8 @@ if not defined DOTNET if exist "%LOCAL_SDK%\dotnet.exe" set "DOTNET=%LOCAL_SDK%\
 if not defined DOTNET call :install_sdk || exit /b 1
 
 rem 빌드가 exe를 덮어쓸 수 있도록 떠 있는 개발용 앱만 닫는다. 설치된 Woodada는 건드리지 않는다.
+rem 개발용 앱의 "다시 빌드해서 재시작"으로 불렸으면(restart) 앱이 설정·기록을 저장하고 스스로 끝나길 10초까지 기다린다.
+if /i "%~1"=="restart" powershell -NoProfile -Command "Get-Process Woodada -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\src\Woodada\bin\Debug\*' } | ForEach-Object { [void]$_.WaitForExit(10000) }"
 powershell -NoProfile -Command "Get-Process Woodada -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\src\Woodada\bin\Debug\*' } | Stop-Process -Force"
 
 echo Woodada 개발용 빌드 중...

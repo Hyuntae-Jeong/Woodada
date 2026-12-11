@@ -294,7 +294,8 @@ internal sealed class TrayApp : IDisposable
     /// </summary>
     private void Restart()
     {
-        if (Updater.StartRestart()) _lifetime.Shutdown();
+        // 개발용 앱은 고친 코드를 보려고 재시작하므로 다시 빌드해서 띄운다.
+        if ((AppInfo.IsDev && Updater.StartDevRebuild()) || Updater.StartRestart()) _lifetime.Shutdown();
         else Toast.Show("Woodada", Loc.T("다시 시작하지 못했어요. 종료 후 직접 실행해 주세요.", "Couldn't restart. Quit and open Woodada again."));
     }
 
@@ -303,7 +304,7 @@ internal sealed class TrayApp : IDisposable
     {
         _settingsItem.Header = Loc.T("설정…", "Settings…");
         _startupItem.Header = _platform.StartupMenuLabel;
-        _restartItem.Header = Loc.T("재시작", "Restart");
+        _restartItem.Header = AppInfo.IsDev ? Loc.T("다시 빌드해서 재시작", "Rebuild and restart") : Loc.T("재시작", "Restart");
         _quitItem.Header = Loc.T("종료", "Quit");
         if (_downloadItem is not null)
             _downloadItem.Header = Loc.T($"새 버전 v{_downloadVersion} 받기…", $"Get v{_downloadVersion}…");
