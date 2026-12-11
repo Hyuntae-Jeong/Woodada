@@ -205,6 +205,9 @@ internal sealed class MacPlatform : IPlatform
 
     // ───────── 지표 ─────────
 
+    /// <summary>활성 상태 보기도 CPU 틱 비율로 보여 주므로 따로 읽지 않고 TryReadCpuTimes 값을 쓴다.</summary>
+    public double? ReadCpuPercent() => null;
+
     public bool TryReadCpuTimes(out ulong idle, out ulong total)
     {
         idle = total = 0;

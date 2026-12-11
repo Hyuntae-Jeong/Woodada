@@ -90,6 +90,12 @@ internal interface IPlatform
     /// <summary>부팅 후 누적된 CPU 시간. 두 번 읽은 차이로 사용률을 낸다.</summary>
     bool TryReadCpuTimes(out ulong idle, out ulong total);
 
+    /// <summary>
+    /// OS의 작업 관리자(활성 상태 보기)가 보여 주는 CPU 사용률 0~100을 직접 읽을 수 있으면 그 값.
+    /// 지난번 부른 뒤로의 평균이다. null이면 <see cref="TryReadCpuTimes"/>로 계산한 값을 쓴다.
+    /// </summary>
+    double? ReadCpuPercent();
+
     /// <summary>메모리 사용률 0~100.</summary>
     double? ReadMemoryPercent();
 

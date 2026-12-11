@@ -32,18 +32,22 @@ public sealed class MetricSampler
 
     public void Sample()
     {
+        // 누적 시간은 늘 따라 읽어 둔다. 작업 관리자 값을 한 번 못 읽었을 때 바로 이 값으로 메운다.
+        double? fromTimes = null;
         if (_platform.TryReadCpuTimes(out ulong idle, out ulong total))
         {
             // 누적 카운터가 한 바퀴 돌아 줄어들었으면(macOS는 32비트 틱) 이번 값은 버리고 다시 잰다.
             if (_primed && total > _prevTotal && idle >= _prevIdle)
             {
                 double busy = (total - _prevTotal) - (double)(idle - _prevIdle);
-                Cpu = Math.Clamp(100.0 * busy / (total - _prevTotal), 0, 100);
+                fromTimes = Math.Clamp(100.0 * busy / (total - _prevTotal), 0, 100);
             }
             _prevIdle = idle;
             _prevTotal = total;
             _primed = true;
         }
+        // 작업 관리자와 숫자를 맞추려고, OS가 보여 주는 값을 읽을 수 있으면 그것을 쓴다.
+        if ((_platform.ReadCpuPercent() ?? fromTimes) is { } cpu) Cpu = cpu;
 
         if (_platform.ReadMemoryPercent() is { } memory) Memory = memory;
     }

@@ -181,8 +181,13 @@ internal sealed class WindowsPlatform : IPlatform
 
     // ───────── 지표 ─────────
 
+    private readonly ProcessorUtility _processorUtility = new();
+
+    /// <summary>작업 관리자와 같은 값(ProcessorUtility). 카운터를 못 열면 null이라 GetSystemTimes 값을 쓴다.</summary>
+    public double? ReadCpuPercent() => _processorUtility.Read();
+
     /// <summary>
-    /// PerformanceCounter는 한글 Windows에서 카운터 이름이 현지화돼 깨지기 쉬워서 GetSystemTimes를 직접 쓴다.
+    /// 작업 관리자 값을 못 읽을 때 쓰는 예비 값. 작업 관리자보다 낮게 나온다.
     /// kernel 시간에 idle이 포함돼 있으므로 전체 = kernel + user.
     /// </summary>
     public bool TryReadCpuTimes(out ulong idle, out ulong total)

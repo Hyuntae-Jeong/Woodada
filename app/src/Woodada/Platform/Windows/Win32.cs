@@ -171,6 +171,36 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetSystemTimes(out long lpIdleTime, out long lpKernelTime, out long lpUserTime);
 
+    // ---- performance counters (PDH) ----
+    public const uint PDH_FMT_DOUBLE = 0x00000200;
+    public const uint PDH_FMT_NOCAP100 = 0x00008000;
+    public const uint PDH_CSTATUS_VALID_DATA = 0x00000000;
+    public const uint PDH_CSTATUS_NEW_DATA = 0x00000001;
+
+    /// <summary>PDH_FMT_COUNTERVALUE에서 double만 쓴다. 공용체는 8바이트 정렬이라 32·64비트 모두 8에서 시작한다.</summary>
+    [StructLayout(LayoutKind.Explicit)]
+    public struct PDH_FMT_COUNTERVALUE_DOUBLE
+    {
+        [FieldOffset(0)] public uint CStatus;
+        [FieldOffset(8)] public double doubleValue;
+    }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    public static extern uint PdhOpenQueryW(string? szDataSource, IntPtr dwUserData, out IntPtr phQuery);
+
+    /// <summary>카운터 경로를 영어 이름으로 받는다. 한글 Windows에서도 이름이 현지화되지 않는다.</summary>
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    public static extern uint PdhAddEnglishCounterW(IntPtr hQuery, string szFullCounterPath, IntPtr dwUserData, out IntPtr phCounter);
+
+    [DllImport("pdh.dll")]
+    public static extern uint PdhCollectQueryData(IntPtr hQuery);
+
+    [DllImport("pdh.dll")]
+    public static extern uint PdhGetFormattedCounterValue(IntPtr hCounter, uint dwFormat, IntPtr lpdwType, out PDH_FMT_COUNTERVALUE_DOUBLE pValue);
+
+    [DllImport("pdh.dll")]
+    public static extern uint PdhCloseQuery(IntPtr hQuery);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct MEMORYSTATUSEX
     {
