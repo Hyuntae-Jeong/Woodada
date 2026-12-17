@@ -121,7 +121,7 @@ internal sealed class SettingsWindow : Window
     private readonly GameButton _sledButton = new(Loc.T("썰매 태우기", "Ride the sled"), primary: true) { MinWidth = 96 };
 
     /// <summary>한정 스킨 한 마리를 파는 카드와, 상태에 따라 바꾸는 부분.</summary>
-    private sealed record LimitedOffer(SkinInfo Info, SkinRunnerView View, PriceLabel Price, GameButton Buy, TextBlock Status, TextBlock Bonus);
+    private sealed record LimitedOffer(SkinInfo Info, ProfileStage Stage, PriceLabel Price, GameButton Buy, TextBlock Status, TextBlock Bonus);
 
     // 옷장 탭
     private readonly WrapPanel _runnerTiles = new() { Orientation = Orientation.Horizontal };
@@ -1509,10 +1509,11 @@ internal sealed class SettingsWindow : Window
         Grid.SetColumn(buy, 2);
         buyRow.Children.Add(buy);
 
-        _offers.Add(new LimitedOffer(info, view, price, buy, status, bonusText));
+        // 데려온 뒤에는 무대에 마우스를 올리면 도감처럼 "프로필 보기"가 뜬다(RefreshLimited가 켠다).
+        var stage = new ProfileStage(view);
+        _offers.Add(new LimitedOffer(info, stage, price, buy, status, bonusText));
         // 덤 줄이 한 카드에만 있어도 두 카드의 데려오기 버튼이 같은 높이에 오게, 버튼 줄은 카드 맨 아래에 붙인다.
         var content = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
-        var stage = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = view };
         foreach (var (part, row) in new Control[] { stage, nameLine, desc, bonusLine, buyRow }.Select((c, i) => (c, i)))
         {
             Grid.SetRow(part, row);
@@ -1551,6 +1552,8 @@ internal sealed class SettingsWindow : Window
                 : canPay ? Loc.T("데려오기", "Get it") : Loc.T("생선이 모자라요", "Not enough fish");
             offer.Buy.IsEnabled = !owned && open && canPay;
             offer.Status.Text = owned ? Loc.T("고양이 탭에서 입혀요", "Wear it in the Cats tab") : "";
+            // 홈페이지에 프로필이 있는 건 공개한 스킨뿐이라 개발용 빌드에서만 보이는 스킨은 열지 않는다(도감과 같다).
+            offer.Stage.Linkable = owned && offer.Info.Released;
             if (RewardCatalog.BonusColorOf(offer.Info) is { } bonus)
             {
                 bool getsBonus = !owned && _rewards.BonusColorToGet(offer.Info) is not null;
