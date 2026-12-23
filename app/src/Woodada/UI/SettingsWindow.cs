@@ -147,8 +147,8 @@ internal sealed class SettingsWindow : Window
 
     // 공지 탭
     private readonly StackPanel _noticeList = new() { Spacing = 10 };
-    /// <summary>이 창을 연 뒤 처음 본 공지. 탭을 열자마자 읽음으로 저장하지만, 창을 닫을 때까지는 NEW를 그대로 보여 준다.</summary>
-    private readonly HashSet<string> _freshNotices = new();
+    /// <summary>펼쳐 둔 공지. 새 공지가 와서 목록을 다시 만들어도 읽던 글이 접히지 않게 기억한다.</summary>
+    private readonly HashSet<string> _openNotices = new();
 
     /// <summary>언어 고르기 목록. 각 언어는 제 말로 적어야 못 읽는 언어로 바뀌었을 때도 돌아올 수 있다.</summary>
     private static readonly (AppLanguage Language, string Label)[] Languages =
@@ -1898,7 +1898,7 @@ internal sealed class SettingsWindow : Window
 
     // ───────────────────────── 공지 탭 ─────────────────────────
 
-    /// <summary>위에는 최신 공지부터 카드로, 맨 아래에는 의견 보내기. 글이 길면 공지 목록만 내려 읽는다.</summary>
+    /// <summary>위에는 최신 공지부터 접힌 카드로, 맨 아래에는 의견 보내기. 글이 길면 공지 목록만 내려 읽는다.</summary>
     private Control BuildNoticesPage()
     {
         var scroll = new ScrollViewer
@@ -1918,18 +1918,19 @@ internal sealed class SettingsWindow : Window
         };
     }
 
-    /// <summary>공지 탭을 열 때: 읽지 않은 공지에 NEW를 붙여 보여 주고, 모두 읽음으로 저장한다.</summary>
+    /// <summary>공지 탭을 열 때: 읽지 않은 공지에 NEW를 붙여 보여 준다. 읽음은 본문을 펼칠 때 저장한다(MarkNoticeRead).</summary>
     private void OpenNotices()
     {
-        var notices = NoticeBoard.Current;
-        var unread = notices.Where(n => !_working.ReadNotices.Contains(n.Id)).Select(n => n.Id).ToList();
-        _freshNotices.UnionWith(unread);
-        RebuildNotices(notices);
-        if (unread.Count > 0)
-        {
-            _working.ReadNotices.AddRange(unread);
-            Commit();
-        }
+        RebuildNotices(NoticeBoard.Current);
+        RefreshNewDot();
+    }
+
+    /// <summary>본문을 펼친 공지를 읽음으로 저장한다. 모두 읽으면 탭의 빨간 점이 꺼진다.</summary>
+    private void MarkNoticeRead(string id)
+    {
+        if (_working.ReadNotices.Contains(id)) return;
+        _working.ReadNotices.Add(id);
+        Commit();
         RefreshNewDot();
     }
 
@@ -1943,22 +1944,28 @@ internal sealed class SettingsWindow : Window
             _noticeList.Children.Add(empty);
             return;
         }
-        foreach (var n in notices) _noticeList.Children.Add(NoticeCard(n, _freshNotices.Contains(n.Id)));
+        foreach (var n in notices) _noticeList.Children.Add(NoticeCard(n, !_working.ReadNotices.Contains(n.Id)));
     }
 
-    /// <summary>[NEW] 제목 ··· 날짜 / 본문 / (있으면) 오른쪽 아래 버튼.</summary>
-    private static Control NoticeCard(Notice notice, bool fresh)
+    /// <summary>
+    /// [NEW] 제목 ··· 날짜 ▾ / 본문 / (있으면) 오른쪽 아래 버튼.
+    /// 처음에는 제목 줄만 보이고, 제목 줄을 누르면 본문과 버튼이 펼쳐진다. 다시 누르면 접힌다.
+    /// 처음 펼치면 읽은 공지가 되어 NEW가 사라진다.
+    /// </summary>
+    private Control NoticeCard(Notice notice, bool fresh)
     {
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
+        Border? badge = null;
         if (fresh)
         {
             // 냥뽑기 결과의 NEW와 같은 빨간 알약.
-            head.Children.Add(new Border
+            badge = new Border
             {
                 Background = GameArt.Brush(GameArt.NewBadge), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1),
                 Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = "NEW", FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = GameArt.Brush(Colors.White) },
-            });
+            };
+            head.Children.Add(badge);
         }
         var title = Label(notice.Title, GameArt.FontTitle, GameArt.Text, FontWeight.Bold);
         title.TextWrapping = TextWrapping.Wrap;
@@ -1970,13 +1977,17 @@ internal sealed class SettingsWindow : Window
         date.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(date, 2);
         head.Children.Add(date);
+        var arrow = Label("▾", GameArt.FontBody, GameArt.SubText);
+        arrow.Margin = new Thickness(10, 0, 0, 0);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(arrow, 3);
+        head.Children.Add(arrow);
 
         var body = Label(notice.Body, GameArt.FontBody, GameArt.Text);
         body.TextWrapping = TextWrapping.Wrap;
         body.LineHeight = 20;
-        body.Margin = new Thickness(0, 8, 0, 0);
 
-        var content = new StackPanel { Children = { head, body } };
+        var content = new StackPanel { Margin = new Thickness(16, 0, 16, 14), Children = { body } };
         if (notice.Link is { } link)
         {
             var button = new GameButton(link.Label, primary: true)
@@ -1986,7 +1997,29 @@ internal sealed class SettingsWindow : Window
             button.Click += (_, _) => ExternalLinks.Open(ExternalLinks.WithAppLanguage(link.Url));
             content.Children.Add(button);
         }
-        return new CardPanel { Padding = new Thickness(16, 14, 16, 14), Child = content };
+
+        // 여백까지 눌리도록 안쪽 여백은 카드 대신 제목 줄이 갖고, 투명하게 칠한다.
+        var toggle = new Border
+        {
+            Background = Brushes.Transparent, Padding = new Thickness(16, 12), Cursor = new Cursor(StandardCursorType.Hand), Child = head,
+        };
+        void ShowOpen(bool open)
+        {
+            content.IsVisible = open;
+            arrow.Text = open ? "▴" : "▾";
+        }
+        toggle.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != MouseButton.Left || !new Rect(toggle.Bounds.Size).Contains(e.GetPosition(toggle))) return;
+            bool open = _openNotices.Add(notice.Id);
+            if (!open) _openNotices.Remove(notice.Id);
+            ShowOpen(open);
+            if (!open) return;
+            if (badge is not null) badge.IsVisible = false;
+            MarkNoticeRead(notice.Id);
+        };
+        ShowOpen(_openNotices.Contains(notice.Id));
+        return new CardPanel { Padding = new Thickness(0), Child = new StackPanel { Children = { toggle, content } } };
     }
 
     /// <summary>창이 열린 뒤 홈페이지에서 공지가 새로 왔다.</summary>
