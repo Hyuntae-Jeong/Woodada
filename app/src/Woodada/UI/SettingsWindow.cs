@@ -343,11 +343,11 @@ internal sealed class SettingsWindow : Window
 
         AddPage(nav, Page.Cats, Loc.T("고양이", "Cats"), BuildCatsPage());
         AddPage(nav, Page.Closet, Loc.T("옷장", "Closet"), BuildClosetPage());
-        AddPage(nav, Page.Profile, Loc.T("기록", "Stats"), BuildProfilePage());
-        AddPage(nav, Page.General, Loc.T("일반", "General"), BuildGeneralPage());
-        AddPage(nav, Page.Gacha, Loc.T("냥뽑기", "Cat Gacha"), BuildGachaPage());
+        AddPage(nav, Page.Profile, Loc.T("기록", "Stats"), Scrollable(BuildProfilePage()));
+        AddPage(nav, Page.General, Loc.T("일반", "General"), Scrollable(BuildGeneralPage()));
+        AddPage(nav, Page.Gacha, Loc.T("냥뽑기", "Cat Gacha"), Scrollable(BuildGachaPage()));
         // 한정 판매 탭은 파는 동안에만 보인다. 판매가 끝나도 산 스킨은 고양이 탭 스킨 줄에 그대로 남는다.
-        if (RewardCatalog.LimitedSaleOpen(DateTime.Now)) AddPage(nav, Page.Limited, Loc.T("한정 판매", "Limited"), BuildLimitedPage());
+        if (RewardCatalog.LimitedSaleOpen(DateTime.Now)) AddPage(nav, Page.Limited, Loc.T("한정 판매", "Limited"), Scrollable(BuildLimitedPage()));
         AddPage(nav, Page.Notices, Loc.T("공지", "News"), BuildNoticesPage());
         // 한정 판매 탭까지 일곱 개면 기본 너비(96)로는 창 폭(676)을 넘어 오른쪽 탭이 잘린다. 다 들어가게 줄인다.
         double pillWidth = Math.Min(96, Math.Floor((Width - 24) / nav.Children.Count - 6));
@@ -360,9 +360,10 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>
-    /// 가장 긴 탭이 다 들어가게 창 높이를 늘린다. 기본 높이(804)보다 줄이지는 않는다. 탭을 옮겨 다녀도 창 크기는 그대로다.
+    /// 가장 긴 탭이 다 들어가게 창 높이를 늘린다. 화면에 들어가면 기본 높이(804)보다 줄이지는 않는다. 탭을 옮겨 다녀도 창 크기는 그대로다.
     /// 스킨이 늘어 도감이 한 줄 더 생기면(개발용 빌드는 모든 스킨이 보여서 먼저 늘어난다) 아래 칸·개발용 도구가 잘리지 않게.
-    /// 화면보다 커지지는 않게 창이 놓인 모니터의 작업 영역에서 멈추고, 늘린 만큼 위로 올려 가운데를 지킨다.
+    /// 창이 놓인 모니터의 작업 영역보다 커지지 않게 하고(1080p에 배율 125%면 기본 높이도 넘친다), 바뀐 만큼 옮겨 가운데를 지킨다.
+    /// 그래서 다 못 들어간 탭은 안에서 내려 본다(Scrollable).
     /// 공지 탭은 재지 않는다. 글이 길면 탭 안에서 내려 읽으니, 공지 때문에 창이 커지지 않게.
     /// </summary>
     private void FitHeightToPages()
@@ -381,12 +382,12 @@ internal sealed class SettingsWindow : Window
         _content.InvalidateMeasure();
 
         // 탭 자리(_content)만 늘리면 되니, 지금 창 높이에 모자란 만큼만 더한다.
-        double before = ClientSize.Height, height = Math.Ceiling(before + tallest - _content.Bounds.Height);
+        double before = ClientSize.Height, height = Math.Max(before, Math.Ceiling(before + tallest - _content.Bounds.Height));
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         double scaling = screen?.Scaling ?? 1;
         // 작업 영역에서 제목 줄·창 테두리 몫을 뺀다.
         if (screen is not null) height = Math.Min(height, screen.WorkingArea.Height / scaling - (FrameSize?.Height ?? before + 40) + before);
-        if (height <= before + 0.5) return;
+        if (Math.Abs(height - before) <= 0.5) return;
         Height = height;
         if (screen is not null)
         {
@@ -441,6 +442,36 @@ internal sealed class SettingsWindow : Window
         };
     }
 
+    /// <summary>
+    /// 탭 내용이 창보다 길면(작은 화면, 큰 배율) 내려 볼 수 있게 감싼다. 다 들어가면 감싸기 전과 똑같이 보인다.
+    /// 아래 안내 상자(footer)는 내용과 함께 밀려나지 않고 늘 보인다. 고양이 탭의 사기 버튼이 여기에 붙는다.
+    /// </summary>
+    private static Control Scrollable(Control content, Control? footer = null)
+    {
+        var grid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            VerticalAlignment = VerticalAlignment.Top,
+            Children =
+            {
+                // 창 오른쪽 여백(12)까지 넓혀서, 스크롤 막대가 칸을 가리지 않고 반올림으로 1px 넘친 칸 테두리도 잘리지 않게 한다.
+                new ScrollViewer
+                {
+                    Margin = new Thickness(0, 0, -12, 0),
+                    Content = new Border { Padding = new Thickness(0, 0, 12, 0), Child = content },
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                },
+            },
+        };
+        if (footer is not null)
+        {
+            Grid.SetRow(footer, 1);
+            grid.Children.Add(footer);
+        }
+        return grid;
+    }
+
     // ───────────────────────── 고양이 탭 ─────────────────────────
 
     private Control BuildCatsPage()
@@ -492,8 +523,7 @@ internal sealed class SettingsWindow : Window
         _gotoGacha.Click += (_, _) => ShowPage(Page.Gacha);
         _gotoLimited.Click += (_, _) => ShowPage(Page.Limited);
         var hintButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { _trialButtons, _gotoGacha, _gotoLimited } };
-        page.Children.Add(HintBox(_catsHint, hintButtons));
-        return page;
+        return Scrollable(page, HintBox(_catsHint, hintButtons));
     }
 
     /// <summary>입어 보는 중에는 마우스를 올린 칸 설명으로 안내를 덮지 않는다.</summary>
@@ -1241,8 +1271,7 @@ internal sealed class SettingsWindow : Window
         _runnerTiles.MaxWidth = 680;
         _runnerTiles.HorizontalAlignment = HorizontalAlignment.Left;
         page.Children.Add(_runnerTiles);
-        page.Children.Add(HintBox(_closetHint));
-        return page;
+        return Scrollable(page, HintBox(_closetHint));
     }
 
     private string DefaultClosetHint() =>
