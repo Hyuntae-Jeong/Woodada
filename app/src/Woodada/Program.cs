@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodada.Platform.Mac;
 using Woodada.Update;
 
 namespace Woodada;
@@ -9,6 +10,12 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // 화면 확인만 하려고 뜬 실행이면 결과만 알려 주고 끝낸다.
+        if (OperatingSystem.IsMacOS() && MacDisplayGate.TryRunProbe(args)) return;
+
+        // 앱이 예외로 죽으면 이유를 update.log에 남긴다. macOS 크래시 기록에는 .NET 예외 내용이 들어가지 않는다.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Updater.Log($"처리되지 않은 예외로 종료합니다: {e.ExceptionObject}");
+
         // 자동 업데이트의 설치 단계로 실행됐으면 창 없이 exe(macOS는 .app)만 바꿔 끼우고 끝낸다.
         if (Updater.TryRunInstaller(args)) return;
 
@@ -18,6 +25,17 @@ internal static class Program
         // 두 번 실행하면 고양이가 겹쳐 두 배로 뛰므로 단일 인스턴스로 막는다.
         using var instance = TryLockSingleInstance();
         if (instance is null) return;
+
+        // 맥이 자다가 화면 없이 잠깐 깬 사이에 떴으면 지금 켜 봐야 죽는다. 화면이 켜지길 기다렸다가 새로 띄우고 끝낸다.
+        // 실행 잠금은 쥔 채로 기다려, 그동안 여러 번 떠도 기다리는 앱은 하나뿐이다.
+        if (OperatingSystem.IsMacOS() && !MacDisplayGate.CanStartUi())
+        {
+            Updater.Log("켜진 화면이 없어 화면이 켜지길 기다립니다");
+            MacDisplayGate.WaitUntilUiCanStart();
+            Updater.Log("화면이 켜져 앱을 다시 띄웁니다");
+            if (Updater.StartRestart(args)) return;
+            // 새로 띄우지 못했으면 이 프로세스에서라도 켜 본다.
+        }
 
         // 개발용 앱이 설치된 앱의 업데이트 임시 파일을 지우면 안 된다.
         if (!AppInfo.IsDev) Updater.CleanUpStaged(args);

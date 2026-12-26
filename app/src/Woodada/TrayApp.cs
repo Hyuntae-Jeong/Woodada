@@ -56,8 +56,11 @@ internal sealed class TrayApp : IDisposable
 
     private bool _updateCheckRunning;
 
-    /// <summary>설정 창이 열려 있을 때 받아 둔 업데이트. 창을 닫으면 설치한다.</summary>
+    /// <summary>설정 창이 열려 있거나 맥 화면이 꺼져 있을 때 받아 둔 업데이트. 창을 닫고 화면이 켜지면 설치한다.</summary>
     private Updater.Staged? _pendingInstall;
+
+    /// <summary>화면이 꺼져 있어 미룬 업데이트를 설치해도 되는지 보는 타이머. 미룬 동안에만 돈다.</summary>
+    private readonly DispatcherTimer _installRetryTimer = new() { Interval = TimeSpan.FromSeconds(10) };
 
     /// <summary>바꿔 끼울 수 없을 때(macOS .dmg 안 등) 메뉴 맨 위에 붙이는 "새 버전 받기" 항목과, 마지막으로 알림을 띄운 버전.</summary>
     private NativeMenuItem? _downloadItem;
@@ -125,6 +128,8 @@ internal sealed class TrayApp : IDisposable
         _lifetime.ShutdownRequested += (_, _) => _overlay.SaveStats();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => _stats.Save();
 
+        _installRetryTimer.Tick += (_, _) => InstallPending();
+
         if (openSettings) ShowSettings();
         if (updated) Toast.Show("Woodada", Loc.T($"v{Updater.Current.ToString(3)}(으)로 업데이트했어요.", $"Updated to v{Updater.Current.ToString(3)}."));
         // 로컬 빌드(0.0.0)는 업데이트하지 않는다.
@@ -172,7 +177,7 @@ internal sealed class TrayApp : IDisposable
     {
         try
         {
-            if (_pendingInstall is not null) return; // 이미 받아 둔 업데이트가 설정 창이 닫히길 기다리는 중
+            if (_pendingInstall is not null) return; // 이미 받아 둔 업데이트가 설정 창이 닫히거나 화면이 켜지길 기다리는 중
             if (OperatingSystem.IsWindows() || Updater.CanInstallHere())
             {
                 var staged = await Task.Run(() => Updater.PrepareAsync(_updateCts.Token));
@@ -200,7 +205,24 @@ internal sealed class TrayApp : IDisposable
 
     private void Install(Updater.Staged staged)
     {
+        // 맥이 화면 없이 잠깐 깬 사이에 설치하면, 도중에 다시 잠들고 새 앱도 화면 없이 떠야 한다. 화면이 켜진 뒤에 설치한다.
+        if (OperatingSystem.IsMacOS() && !MacDisplayGate.HasAwakeDisplay())
+        {
+            if (!_installRetryTimer.IsEnabled) Updater.Log($"v{staged.Version.ToString(3)}을 받아 두었습니다. 화면이 켜지면 설치합니다");
+            _pendingInstall = staged;
+            _installRetryTimer.Start();
+            return;
+        }
+        _installRetryTimer.Stop();
         if (Updater.StartInstaller(staged)) _lifetime.Shutdown();
+    }
+
+    /// <summary>미뤄 둔 업데이트가 있으면 설치해 본다. 설정 창이 열려 있으면 창을 닫을 때 다시 온다.</summary>
+    private void InstallPending()
+    {
+        if (_settingsWindow is not null || _pendingInstall is not { } staged) return;
+        _pendingInstall = null;
+        Install(staged);
     }
 
     /// <summary>
@@ -254,11 +276,7 @@ internal sealed class TrayApp : IDisposable
         {
             if (_settingsWindow != window) return; // 언어를 바꿔 다시 연 창이 이어받았다
             _settingsWindow = null;
-            if (_pendingInstall is { } staged)
-            {
-                _pendingInstall = null;
-                Install(staged);
-            }
+            InstallPending();
         };
         window.Show();
         window.Activate();
@@ -369,6 +387,7 @@ internal sealed class TrayApp : IDisposable
     {
         _updateCts.Cancel();
         _updateTimer.Stop();
+        _installRetryTimer.Stop();
         _tooltipTimer.Stop();
         _settingsWindow?.Close();
         _tray.IsVisible = false;

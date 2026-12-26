@@ -9,6 +9,7 @@ internal static class MacNative
     private const string LibSystem = "/usr/lib/libSystem.dylib";
     private const string LibObjC = "/usr/lib/libobjc.A.dylib";
     private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    private const string CoreVideo = "/System/Library/Frameworks/CoreVideo.framework/CoreVideo";
 
     // ---- mach: CPU·메모리 ----
     public const int KERN_SUCCESS = 0;
@@ -83,6 +84,21 @@ internal static class MacNative
     [DllImport(CoreGraphics)]
     [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool CGDisplayIsBuiltin(uint display);
+
+    // ---- 켜진 화면이 있는지 (MacDisplayGate) ----
+    [DllImport(CoreGraphics)]
+    public static extern int CGGetActiveDisplayList(uint maxDisplays, [Out] uint[] displays, out uint count);
+
+    [DllImport(CoreGraphics)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool CGDisplayIsAsleep(uint display);
+
+    /// <summary>Avalonia가 화면 갱신 타이머를 만들 때 쓰는 함수. 켜진 화면이 없으면 0이 아닌 값을 돌려준다.</summary>
+    [DllImport(CoreVideo)]
+    public static extern int CVDisplayLinkCreateWithActiveCGDisplays(out IntPtr link);
+
+    [DllImport(CoreVideo)]
+    public static extern void CVDisplayLinkRelease(IntPtr link);
 
     // ---- Objective-C: NSWindow 설정 ----
     [DllImport(LibObjC, CharSet = CharSet.Ansi)]

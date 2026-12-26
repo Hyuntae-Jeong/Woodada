@@ -17,16 +17,23 @@ internal static partial class Updater
             Log("재시작: 이전 앱이 30초 안에 끝나지 않았습니다");
     }
 
-    /// <summary>새 앱을 띄운다. 성공하면 true이고, 호출한 쪽은 바로 종료해야 한다.</summary>
-    public static bool StartRestart()
+    /// <summary>
+    /// 새 앱을 띄운다. 성공하면 true이고, 호출한 쪽은 바로 종료해야 한다.
+    /// keepArgs는 새 앱에 그대로 넘길 지금 앱의 인자(업데이트 알림 표시 등). 기다릴 PID는 지금 앱 것으로 바꾼다.
+    /// </summary>
+    public static bool StartRestart(string[]? keepArgs = null)
     {
-        string pid = Environment.ProcessId.ToString();
+        var args = new List<string>(keepArgs ?? []);
+        int old = args.IndexOf(WaitPidArg);
+        if (old >= 0) args.RemoveRange(old, Math.Min(2, args.Count - old));
+        args.Add(WaitPidArg);
+        args.Add(Environment.ProcessId.ToString());
         try
         {
             if (OperatingSystem.IsMacOS() && RunningBundle() is { } bundle)
             {
                 // -n: 같은 번들 ID의 앱(지금 앱)이 떠 있어도 새로 띄운다.
-                var (code, error) = Run("/usr/bin/open", "-n", bundle, "--args", WaitPidArg, pid);
+                var (code, error) = Run("/usr/bin/open", ["-n", bundle, "--args", .. args]);
                 if (code != 0) throw new IOException(error);
             }
             else
@@ -37,8 +44,7 @@ internal static partial class Updater
                     UseShellExecute = false,
                     WorkingDirectory = Path.GetDirectoryName(exe)!,
                 };
-                start.ArgumentList.Add(WaitPidArg);
-                start.ArgumentList.Add(pid);
+                foreach (string a in args) start.ArgumentList.Add(a);
                 Process.Start(start);
             }
         }
